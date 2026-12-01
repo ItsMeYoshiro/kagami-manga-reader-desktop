@@ -75,6 +75,23 @@ export function SettingsIcon({ className }: Props): React.ReactNode {
   )
 }
 
+export function FullscreenIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="20" height="20" aria-hidden="true">
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+    </svg>
+  )
+}
+
+/** The same four corners, turned inwards. */
+export function ExitFullscreenIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="20" height="20" aria-hidden="true">
+      <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />
+    </svg>
+  )
+}
+
 export function BackIcon({ className }: Props): React.ReactNode {
   // "Back" points towards where the reading started: left in a left-to-right
   // interface, right in a right-to-left one.

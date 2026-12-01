@@ -22,6 +22,16 @@ const api = {
   update: {
     check: (): Promise<UpdateInfo> => ipcRenderer.invoke(IPC.updateCheck),
   },
+  window: {
+    isFullScreen: (): Promise<boolean> => ipcRenderer.invoke(IPC.windowIsFullScreen),
+    setFullScreen: (enabled: boolean): Promise<void> =>
+      ipcRenderer.invoke(IPC.windowSetFullScreen, enabled),
+    onFullScreenChanged: (cb: (fullScreen: boolean) => void): (() => void) => {
+      const listener = (_e: unknown, fullScreen: boolean): void => cb(fullScreen)
+      ipcRenderer.on(IPC.windowFullScreenChanged, listener)
+      return () => ipcRenderer.off(IPC.windowFullScreenChanged, listener)
+    },
+  },
 }
 
 export type KagamiApi = typeof api

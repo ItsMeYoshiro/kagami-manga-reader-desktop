@@ -199,7 +199,9 @@ export const en: Dictionary = {
   'filters.allOn': 'With all three on, practically nothing gets updated.',
 
   // --- reader --------------------------------------------------------------
-  'reader.exit': 'Leave reader',
+  'reader.exit': 'Leave reader',
+  'reader.enterFullscreen': 'Full screen',
+  'reader.exitFullscreen': 'Exit full screen (Esc)',
   'reader.loading': 'Loading…',
   'reader.noPages': 'No pages.',
   'reader.page': 'Page {n}',

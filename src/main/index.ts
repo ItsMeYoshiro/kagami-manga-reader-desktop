@@ -37,6 +37,15 @@ function createWindow(): void {
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
 
+  // Full screen can also come from the window menu's F11, which the renderer
+  // never sees; these events are what keep the reader in step either way.
+  const win = mainWindow
+  const reportFullScreen = (): void => {
+    win.webContents.send(IPC.windowFullScreenChanged, win.isFullScreen())
+  }
+  win.on('enter-full-screen', reportFullScreen)
+  win.on('leave-full-screen', reportFullScreen)
+
   // External links go to the system browser, never inside the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -72,6 +81,12 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.serverGetStatus, () => server.getStatus())
     ipcMain.handle(IPC.serverRestart, () => server.restart())
     ipcMain.handle(IPC.updateCheck, () => checkForUpdate())
+    ipcMain.handle(IPC.windowIsFullScreen, () => mainWindow?.isFullScreen() ?? false)
+    ipcMain.handle(IPC.windowSetFullScreen, (_e, enabled: unknown) => {
+      // The renderer is ours, but an IPC argument is still input.
+      if (typeof enabled !== 'boolean') throw new Error('setFullScreen expects a boolean')
+      mainWindow?.setFullScreen(enabled)
+    })
 
     server.on('status', (status: ServerStatus) => {
       mainWindow?.webContents.send(IPC.serverStatusChanged, status)

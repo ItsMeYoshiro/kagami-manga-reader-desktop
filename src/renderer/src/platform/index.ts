@@ -13,6 +13,9 @@ export interface Platform {
   onServerStatusChanged(cb: (status: ServerStatus) => void): () => void
   /** Asks whether a newer release exists. Never throws; says so instead. */
   checkForUpdate(): Promise<UpdateInfo>
+  isFullScreen(): Promise<boolean>
+  setFullScreen(enabled: boolean): Promise<void>
+  onFullScreenChanged(cb: (fullScreen: boolean) => void): () => void
   /** true inside Electron; false in a plain browser. */
   readonly isDesktop: boolean
 }
@@ -22,6 +25,9 @@ const electron: Platform = {
   restartServer: () => window.kagami.server.restart(),
   onServerStatusChanged: (cb) => window.kagami.server.onStatusChanged(cb),
   checkForUpdate: () => window.kagami.update.check(),
+  isFullScreen: () => window.kagami.window.isFullScreen(),
+  setFullScreen: (enabled) => window.kagami.window.setFullScreen(enabled),
+  onFullScreenChanged: (cb) => window.kagami.window.onFullScreenChanged(cb),
   isDesktop: true,
 }
 
@@ -36,6 +42,17 @@ const browser: Platform = {
   onServerStatusChanged: () => () => {},
   // In a browser there is no installed build to be out of date.
   checkForUpdate: async () => ({ current: '0.0.0', available: false }),
+  // The page's own fullscreen is the nearest a browser tab has.
+  isFullScreen: async () => document.fullscreenElement !== null,
+  setFullScreen: async (enabled) => {
+    if (enabled) await document.documentElement.requestFullscreen()
+    else if (document.fullscreenElement) await document.exitFullscreen()
+  },
+  onFullScreenChanged: (cb) => {
+    const listener = (): void => cb(document.fullscreenElement !== null)
+    document.addEventListener('fullscreenchange', listener)
+    return () => document.removeEventListener('fullscreenchange', listener)
+  },
   isDesktop: false,
 }
 

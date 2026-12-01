@@ -47,4 +47,7 @@ export const IPC = {
   serverRestart: 'server:restart',
   serverStatusChanged: 'server:statusChanged',
   updateCheck: 'update:check',
+  windowIsFullScreen: 'window:isFullScreen',
+  windowSetFullScreen: 'window:setFullScreen',
+  windowFullScreenChanged: 'window:fullScreenChanged',
 } as const

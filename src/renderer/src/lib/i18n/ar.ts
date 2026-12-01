@@ -157,6 +157,8 @@ export const ar: Dictionary = {
   'filters.completedHelp': 'تجاهل العناوين التي صنّفها المصدر كمكتملة.',
   'filters.allOn': 'مع تفعيل الخيارات الثلاثة، قد لا يُحدّث أي عنوان.',
   'reader.exit': 'الخروج من القارئ',
+  'reader.enterFullscreen': 'ملء الشاشة',
+  'reader.exitFullscreen': 'الخروج من ملء الشاشة (Esc)',
   'reader.loading': 'جارٍ التحميل…',
   'reader.noPages': 'لا توجد صفحات.',
   'reader.page': 'الصفحة {n}',
