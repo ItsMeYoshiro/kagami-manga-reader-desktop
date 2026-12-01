@@ -213,6 +213,13 @@ export const ptBR = {
   // --- reader --------------------------------------------------------------
   'reader.chapterSelect': 'Escolher capítulo',
   'reader.jumpPage': 'Ir para página',
+  'settings.performanceInspect': 'Verificar recursos',
+  'settings.cacheClear': 'Limpar cache',
+  'settings.cacheConfirm': 'Limpar apenas o cache HTTP? Biblioteca, downloads e sessões serão mantidos.',
+  'settings.cacheSize': 'Tamanho do cache HTTP',
+  'settings.electronMemory': 'Memória dos processos Electron',
+  'settings.metricsHint': 'Não inclui Java ou FlareSolverr; a soma pode conter páginas compartilhadas.',
+  'settings.performanceError': 'Não foi possível verificar recursos ou limpar o cache.',
   'settings.performance': 'Desempenho do leitor',
   'settings.performanceLow': 'Economia de memória',
   'settings.performanceBalanced': 'Equilibrado (padrão)',

@@ -213,6 +213,13 @@ export const en: Dictionary = {
   // --- reader --------------------------------------------------------------
   'reader.chapterSelect': 'Choose chapter',
   'reader.jumpPage': 'Jump to page',
+  'settings.performanceInspect': 'Inspect resources',
+  'settings.cacheClear': 'Clear cache',
+  'settings.cacheConfirm': 'Clear HTTP cache only? Your library, downloads and login sessions are kept.',
+  'settings.cacheSize': 'HTTP cache size',
+  'settings.electronMemory': 'Electron process memory',
+  'settings.metricsHint': 'Excludes Java and FlareSolverr; summed memory may include shared pages.',
+  'settings.performanceError': 'Could not inspect resources or clear cache.',
   'settings.performance': 'Reader performance',
   'settings.performanceLow': 'Low memory',
   'settings.performanceBalanced': 'Balanced (default)',

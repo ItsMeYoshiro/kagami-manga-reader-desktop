@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { PerformanceSnapshot } from '@shared/types'
 import { platform } from '@/platform'
 import { Button } from '@/components/ui'
 import { setPreferences, usePreferences } from '@/lib/preferences'
@@ -20,6 +21,17 @@ export function SettingsMenu(): React.ReactNode {
   const prefs = usePreferences()
   const [diagnostics, setDiagnostics] = useState('')
   const [busy, setBusy] = useState(false)
+  const [snapshot, setSnapshot] = useState<PerformanceSnapshot | null>(null)
+  const [perfBusy, setPerfBusy] = useState(false)
+  const [perfError, setPerfError] = useState('')
+  const inspect = async (clear = false) => {
+    setPerfBusy(true); setPerfError('')
+    try {
+      if (clear) await platform.clearHttpCache()
+      setSnapshot(await platform.performanceSnapshot())
+    } catch { setPerfError(t('settings.performanceError')) }
+    finally { setPerfBusy(false) }
+  }
   const check = async () => {
     setBusy(true)
     const values = await Promise.allSettled([platform.getServerStatus(), platform.getManagedSolverStatus(), platform.checkForUpdate()])
@@ -33,7 +45,7 @@ export function SettingsMenu(): React.ReactNode {
   }
 
   return (
-    <RailMenu icon={<SettingsIcon />} label={t('nav.settings')} panelClass="w-72">
+    <RailMenu icon={<SettingsIcon />} label={t('nav.settings')} panelClass="w-80 max-h-[80vh] overflow-y-auto">
       {/* Ticking a checkbox should leave the menu open, so `close` goes unused
           here -- you may well want to change a second thing. */}
       {() => (<>
@@ -68,6 +80,18 @@ export function SettingsMenu(): React.ReactNode {
             <option value="fast">{t('settings.performanceFast')}</option>
           </select>
           <p className="text-[11px] text-txt3">{t('settings.performanceHint')}</p>
+          {platform.isDesktop ? <div className="space-y-2">
+            <div className="flex flex-wrap gap-1">
+              <Button small disabled={perfBusy} onClick={() => void inspect()}>{t('settings.performanceInspect')}</Button>
+              <Button small disabled={perfBusy} onClick={() => { if (window.confirm(t('settings.cacheConfirm'))) void inspect(true) }}>{t('settings.cacheClear')}</Button>
+            </div>
+            {snapshot ? <div dir="auto" className="space-y-1 rounded-lg bg-bg p-2 text-xs text-txt2">
+              <p>{t('settings.cacheSize')}: {(snapshot.cacheBytes / 1048576).toFixed(1)} MiB</p>
+              <p>{t('settings.electronMemory')}: {(snapshot.processes.reduce((sum, m) => sum + m.workingSetKiB, 0) / 1024).toFixed(1)} MiB</p>
+              <p className="text-txt3">{t('settings.metricsHint')}</p>
+            </div> : null}
+            {perfError ? <p role="alert" className="text-xs text-danger">{perfError}</p> : null}
+          </div> : null}
         </div>
         <div className="mt-2 space-y-2 border-t border-line px-3 py-3">
           <Button small disabled={busy} onClick={() => void check()}>{t('settings.diagnostics')}</Button>

@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { ServerManager } from './server/manager'
 import { checkForUpdate } from './update'
-import { IPC, type ServerStatus, type WindowState } from '../shared/types'
+import { IPC, type ServerStatus, type WindowState, type PerformanceSnapshot } from '../shared/types'
 import { openSiteBrowser, openServerVerification, probeLocalSolver } from './site-verification'
 import type { UserAgentProfile } from '../shared/types'
 import { ocrVisibleReader } from './ocr'
@@ -120,6 +120,18 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.serverGetStatus, () => server.getStatus())
     ipcMain.handle(IPC.serverRestart, () => { if (!quitting) return server.restart() })
     ipcMain.handle(IPC.updateCheck, () => checkForUpdate())
+    // Clear only HTTP cache, not cookies, localStorage, database or downloads.
+    ipcMain.handle(IPC.performanceSnapshot, async (event): Promise<PerformanceSnapshot> => {
+      if (quitting || !mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) throw new Error('Unavailable')
+      const cacheBytes = await event.sender.session.getCacheSize()
+      return { cacheBytes, processes: app.getAppMetrics().map(metric => ({
+        type: metric.type, workingSetKiB: metric.memory.workingSetSize, cpuPercent: metric.cpu.percentCPUUsage,
+      })) }
+    })
+    ipcMain.handle(IPC.performanceClearCache, async (event) => {
+      if (quitting || !mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) throw new Error('Unavailable')
+      await event.sender.session.clearCache()
+    })
     ipcMain.handle(IPC.siteOpenBrowser, (_event, url: string, profile: UserAgentProfile) =>
       openSiteBrowser(url, profile),
     )

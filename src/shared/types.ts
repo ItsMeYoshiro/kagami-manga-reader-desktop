@@ -54,7 +54,11 @@ export type OcrLanguage = 'eng' | 'ara+eng'
 /** Only the main reader window determines whether chrome should auto-hide. */
 export type WindowState = { maximized: boolean; fullScreen: boolean }
 
+/** Electron processes only; excludes separately launched services. */
+export type PerformanceSnapshot = { cacheBytes: number; processes: { type: string; workingSetKiB: number; cpuPercent: number }[] }
 export const IPC = {
+  performanceSnapshot: 'performance:snapshot',
+  performanceClearCache: 'performance:clearCache',
   serverGetStatus: 'server:getStatus',
   serverRestart: 'server:restart',
   serverStatusChanged: 'server:statusChanged',

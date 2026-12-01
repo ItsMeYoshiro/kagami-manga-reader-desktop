@@ -1,4 +1,4 @@
-import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState, LocalSolverProbe, ManagedSolverStatus, OcrRegion, OcrLanguage } from '@shared/types'
+import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState, LocalSolverProbe, ManagedSolverStatus, OcrRegion, OcrLanguage, PerformanceSnapshot } from '@shared/types'
 
 /**
  * The platform boundary.
@@ -8,6 +8,8 @@ import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState, LocalSolv
  * no component has to change.
  */
 export interface Platform {
+  performanceSnapshot(): Promise<PerformanceSnapshot>
+  clearHttpCache(): Promise<void>
   getServerStatus(): Promise<ServerStatus>
   restartServer(): Promise<void>
   onServerStatusChanged(cb: (status: ServerStatus) => void): () => void
@@ -26,6 +28,8 @@ export interface Platform {
 }
 
 const electron: Platform = {
+  performanceSnapshot: () => window.kagami.performance.snapshot(),
+  clearHttpCache: () => window.kagami.performance.clearCache(),
   getServerStatus: () => window.kagami.server.getStatus(),
   restartServer: () => window.kagami.server.restart(),
   onServerStatusChanged: (cb) => window.kagami.server.onStatusChanged(cb),
@@ -47,6 +51,8 @@ const electron: Platform = {
  * default port.
  */
 const browser: Platform = {
+  performanceSnapshot: async () => { throw new Error('Desktop only') },
+  clearHttpCache: async () => { throw new Error('Desktop only') },
   getServerStatus: async () => ({ phase: 'external', baseUrl: 'http://127.0.0.1:4567' }),
   restartServer: async () => {},
   onServerStatusChanged: () => () => {},
