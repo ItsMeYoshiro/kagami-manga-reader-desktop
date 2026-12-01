@@ -237,6 +237,21 @@ export const en: Dictionary = {
   'categories.empty.title': 'Nothing in this category',
   'categories.empty.body': 'Open a title in your library to file it here.',
 
+  // --- source migration -------------------------------------------------------
+  'migration.open': 'Switch source…',
+  'migration.hint': 'Looks for this title on the other installed sources in the same language. Pick an edition to see how many chapters pair up safely before copying.',
+  'migration.find': 'Search other sources',
+  'migration.searching': 'Searching…',
+  'migration.cancel': 'Close',
+  'migration.failedSources': '{n} sources did not respond.',
+  'migration.noCandidates': 'No matching title found.',
+  'migration.loading': 'Loading chapters…',
+  'migration.missing': 'The chosen title could not be loaded.',
+  'migration.matchCount': '{matches} of {total} chapters with progress pair up safely on this source.',
+  'migration.copy': 'Add to library and copy progress',
+  'migration.copying': 'Copying progress…',
+  'migration.safe': 'The original stays in the library, untouched; remove it afterwards if you like. Chapters without a pair are skipped, and categories are copied.',
+
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'Backup and restore…',
   'backup.menuHint': 'Export or restore the library as a .tachibk file, the same format Mihon and Suwayomi use.',
