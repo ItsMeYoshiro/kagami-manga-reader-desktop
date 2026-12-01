@@ -39,12 +39,14 @@ function createWindow(): void {
 
   // Full screen can also come from the window menu's F11, which the renderer
   // never sees; these events are what keep the reader in step either way.
+  //
+  // The event names the new state; asking isFullScreen() here does not. On
+  // Windows it still answers with the old one while these handlers run, so the
+  // reader was told "windowed" on entering full screen and the reverse on
+  // leaving.
   const win = mainWindow
-  const reportFullScreen = (): void => {
-    win.webContents.send(IPC.windowFullScreenChanged, win.isFullScreen())
-  }
-  win.on('enter-full-screen', reportFullScreen)
-  win.on('leave-full-screen', reportFullScreen)
+  win.on('enter-full-screen', () => win.webContents.send(IPC.windowFullScreenChanged, true))
+  win.on('leave-full-screen', () => win.webContents.send(IPC.windowFullScreenChanged, false))
 
   // External links go to the system browser, never inside the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
