@@ -209,6 +209,11 @@ export const en: Dictionary = {
   'filters.allOn': 'With all three on, practically nothing gets updated.',
 
   // --- reader --------------------------------------------------------------
+  'reader.chapterSelect': 'Choose chapter',
+  'reader.jumpPage': 'Jump to page',
+  'settings.diagnostics': 'Check app services and version',
+  'settings.copyDiagnostics': 'Copy diagnostic report',
+  'settings.diagnosticsFailed': 'Check failed',
   'reader.exit': 'Leave reader',
   'reader.enterFullscreen': 'Full screen (F11)',
   'reader.exitFullscreen': 'Exit full screen (F11)',

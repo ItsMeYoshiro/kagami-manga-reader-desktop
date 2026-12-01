@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
@@ -48,6 +48,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
   const [autoPlaying, setAutoPlaying] = useState(false)
+  const [jump, setJump] = useState<{ chapterId: number; page: number; nonce: number } | null>(null)
   const readerArea = useRef<HTMLDivElement>(null)
   const [ocrLanguage, setOcrLanguage] = useState<OcrLanguage>('ara+eng')
   const [ocrBusy, setOcrBusy] = useState(false)
@@ -117,14 +118,15 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
     setOverridden(false)
   }, [mangaId])
 
-  const auto = longStrip === true && !overridden
+  const manual = params.get('manual') === '1' || overridden
+  const auto = longStrip === true && !manual
   const flow = params.get('flow') === '1'
   const view: ReaderSettings = flow
-    ? { ...settings, mode: 'continuous', fit: 'width' }
+    ? { ...settings, mode: 'continuous', fit: manual ? settings.fit : 'width' }
     : auto ? { ...settings, mode: 'continuous', fit: 'width' } : settings
 
   const continuous = view.mode === 'continuous'
-  const waitingForFormat = !flow && !overridden && longStrip === null && pages.length > 0
+  const waitingForFormat = !flow && !manual && longStrip === null && pages.length > 0
   usePreload(continuous ? EMPTY_PAGES : pages, index)
   const autoScrollSpeed = continuous && autoPlaying ? view.autoScrollSpeed : 0
   const setAutoScrollSpeed = (speed: number): void => {
@@ -166,7 +168,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
   }
   const progressReady = !isLoading && !waitingForFormat && !error && (!continuous || position.count > 0)
   useReadingProgress(Number(mangaId), active.id, active.index, progressReady ? active.count : 0, !continuous)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (progressReady && !continuous && pages.length) onAnchor(id, index, 0)
   }, [progressReady, continuous, pages.length, id, index, onAnchor])
 
@@ -182,13 +184,23 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
     (patch: Partial<ReaderSettings>) => {
       setOverridden(true)
       setSettings(patch)
-      if (patch.mode && flow) {
-        const next = new URLSearchParams(params)
+      const next = new URLSearchParams(params)
+      next.set('manual', '1')
+      if (patch.mode) {
         next.delete('flow')
-        setParams(next, { replace: true })
+        if (patch.mode === 'continuous') next.set('flow', '1')
+        if (continuous && position.count) {
+          onAnchor(position.id, position.index, 0)
+          if (position.id !== id) {
+            navigate(`/manga/${mangaId}/chapter/${position.id}?${next}`, { replace: true })
+            return
+          }
+          setIndex(position.index)
+        }
       }
+      setParams(next, { replace: true })
     },
-    [setSettings, flow, params, setParams],
+    [setSettings, params, setParams, continuous, position, onAnchor, id, navigate, mangaId, setIndex],
   )
 
   // Zoom goes straight to the settings, never through `override`: magnifying a
@@ -204,15 +216,29 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
     id,
     chapter,
     pageCount: pages.length,
+    search: manual ? '?manual=1' : '',
     index,
     setIndex,
   })
 
   const siblings = chapter?.manga.chapters.nodes ?? []
   const activeName = active.id === id ? chapter?.name : siblings.find((s) => s.id === active.id)?.name
+  const orderedSiblings = useMemo(() => [...siblings].sort((a,b) => a.sourceOrder - b.sourceOrder), [siblings])
+  const changeChapter = (chapterId: number) => {
+    if (chapterId === active.id) return
+    const query = new URLSearchParams(params)
+    if (continuous) query.set('flow', '1')
+    navigate(`/manga/${mangaId}/chapter/${chapterId}?${query}`, { replace: true })
+  }
+  const jumpPage = (page: number) => {
+    if (!Number.isSafeInteger(page) || page < 0 || page >= active.count) return
+    if (continuous) setJump(old => ({ chapterId: active.id, page, nonce: (old?.nonce ?? 0) + 1 }))
+    else setIndex(page)
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (ocrOpen) { if (e.key === 'Escape') { e.preventDefault(); setOcrOpen(false) }; return }
       if (e.key === 'F11') {
         e.preventDefault()
         setFullScreen(!windowState.fullScreen)
@@ -221,7 +247,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
       // With a form control focused, the arrows belong to it: turning the page
       // while the user adjusts a setting would be two wrong things at once.
       const target = e.target as HTMLElement | null
-      if (target && ['SELECT', 'INPUT', 'TEXTAREA'].includes(target.tagName)) return
+      if (target && (['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON'].includes(target.tagName) || target.isContentEditable)) return
 
       // Ctrl+0 is what every other zooming app uses to get back to 100%.
       if (e.ctrlKey && e.key === '0') {
@@ -231,7 +257,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
       }
 
       const rtl = view.mode === 'paged-rtl'
-      if (e.key.toLowerCase() === 'a' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if ((e.code === 'KeyA' || e.key.toLowerCase() === 'a') && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
         toggleAutoScroll()
         return
       }
@@ -270,7 +296,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view.mode, nextPage, prevPage, exitReader, windowState.fullScreen, setFullScreen, setZoom, toggleAutoScroll])
+  }, [view.mode, nextPage, prevPage, exitReader, windowState.fullScreen, setFullScreen, setZoom, toggleAutoScroll, ocrOpen])
 
   // --- Render --------------------------------------------------------------
 
@@ -310,9 +336,10 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
           <FullscreenIcon />
         </IconButton>
 
-        <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={activeName}>
-          {activeName}
-        </span>
+        <select className={`${CONTROL} min-w-28 max-w-56 flex-1`} value={active.id} title={activeName}
+          aria-label={t('reader.chapterSelect')} onChange={e => changeChapter(Number(e.target.value))}>
+          {orderedSiblings.length ? orderedSiblings.map(s => <option key={s.id} value={s.id}>{s.name}</option>) : <option value={active.id}>{activeName}</option>}
+        </select>
 
         {platform.isDesktop ? (
           <div className="flex shrink-0 items-center gap-1">
@@ -395,9 +422,13 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
           </button>
         )}
 
-        <span className="tnum w-20 shrink-0 text-right text-xs text-txt2">
-          {active.index + 1} / {active.count}
-        </span>
+        <label className="tnum flex shrink-0 items-center gap-1 text-xs text-txt2" title={t('reader.jumpPage')}>
+          <select aria-label={t('reader.jumpPage')} className={CONTROL} value={active.index}
+            onChange={e => jumpPage(Number(e.target.value))}>
+            {Array.from({ length: active.count }, (_, page) => <option key={page} value={page}>{page + 1}</option>)}
+          </select>
+          / {active.count}
+        </label>
 
         {/* Where I am in the chapter, without taking a row of its own. */}
         <div
@@ -435,6 +466,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
             onAnchor={onAnchor}
             restoredAnchor={initialAnchor}
             autoScrollSpeed={autoScrollSpeed}
+            jump={jump}
           />
         )}
       </div>

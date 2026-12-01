@@ -29,7 +29,7 @@ function Page({ row, onMeasure }: { row: Row; onMeasure: (key: string, dimension
  * unloaded rows keep their geometry in a compact prefix-offset table. */
 export function EndlessView({
   first, siblings, restoredIndex, restoredAnchor, fit, maxWidth, zoom, autoScrollSpeed,
-  onZoom, onPosition, onComplete, onAnchor,
+  onZoom, onPosition, onComplete, onAnchor, jump,
 }: {
   first: Segment
   siblings: Sibling[]
@@ -39,6 +39,7 @@ export function EndlessView({
   maxWidth: MaxWidth
   zoom: number
   autoScrollSpeed: number
+  jump: { chapterId: number; page: number; nonce: number } | null
   onZoom: (zoom: number) => void
   onPosition: (position: ReadingPosition) => void
   onComplete: (chapterId: number, pageCount: number) => Promise<void>
@@ -59,6 +60,7 @@ export function EndlessView({
   const previousViewport = useRef(viewport)
   const zoomAnchor = useRef<{ key: string; ratio: number; y: number } | null>(null)
   const frame = useRef(0)
+  const lastJump = useRef<number | null>(null)
   const completed = useRef(new Set<number>())
   const seenLast = useRef(new Set<number>())
   const lastSaved = useRef(0)
@@ -126,6 +128,16 @@ export function EndlessView({
     previousViewport.current = viewport
     setTop(root.scrollTop)
   }, [layout, viewport, first.id, first.pages.length, restoredIndex, restoredAnchor, onPosition])
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root || !jump || lastJump.current === jump.nonce) return
+    const offset = anchorOffset(layout, { key: pageKey(jump.chapterId, jump.page), ratio: 0 })
+    if (offset === null) return
+    lastJump.current = jump.nonce
+    root.scrollTop = offset
+    setTop(root.scrollTop)
+  }, [jump, layout])
 
   useEffect(() => {
     const root = rootRef.current
@@ -236,6 +248,7 @@ export function EndlessView({
     document.addEventListener('visibilitychange', hidden)
     return () => {
       cancelAnimationFrame(frame.current)
+      frame.current = 0
       const anchor = latest.current
       if (anchor) onAnchor(anchor.chapterId, anchor.page, anchor.ratio)
       window.removeEventListener('pagehide', flush)

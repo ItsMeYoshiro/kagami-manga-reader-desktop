@@ -29,6 +29,7 @@ export function useChapterNav({
   id,
   chapter,
   pageCount,
+  search,
   index,
   setIndex,
 }: {
@@ -36,6 +37,7 @@ export function useChapterNav({
   id: number
   chapter: ReaderChapter | undefined
   pageCount: number
+  search: string
   index: number
   setIndex: Dispatch<SetStateAction<number>>
 }): ChapterNav {
@@ -58,9 +60,9 @@ export function useChapterNav({
       if (!target) return
       // `replace`, so that leaving the reader goes back to the manga rather
       // than walking back through every chapter that was read.
-      navigate(`/manga/${mangaId}/chapter/${target.id}`, { replace: true })
+      navigate(`/manga/${mangaId}/chapter/${target.id}${search}`, { replace: true })
     },
-    [navigate, mangaId],
+    [navigate, mangaId, search],
   )
 
   const nextPage = useCallback(() => {

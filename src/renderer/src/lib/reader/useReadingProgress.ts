@@ -79,15 +79,19 @@ export function useReadingProgress(
   }, [index, pageCount, chapterId, markLastPageRead, persist, qc, mangaId])
 
   useEffect(() => {
-    return () => {
+    const flush = () => {
       if (timer.current) clearTimeout(timer.current)
       const p = pending.current
       pending.current = null
-      if (p) {
-        void saveReadingProgress(p).catch(() => {
-          /* leaving the reader: there is no UI left to report a write failure */
-        })
-      }
+      if (p) void saveReadingProgress(p).catch(() => { /* local anchor is the fallback */ })
+    }
+    const hidden = () => { if (document.visibilityState === 'hidden') flush() }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', hidden)
+      flush()
     }
   }, [])
 }

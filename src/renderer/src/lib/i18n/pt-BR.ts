@@ -209,6 +209,11 @@ export const ptBR = {
   'filters.allOn': 'Com os três ativos, praticamente nada é atualizado.',
 
   // --- reader --------------------------------------------------------------
+  'reader.chapterSelect': 'Escolher capítulo',
+  'reader.jumpPage': 'Ir para página',
+  'settings.diagnostics': 'Verificar serviços e versão',
+  'settings.copyDiagnostics': 'Copiar diagnóstico',
+  'settings.diagnosticsFailed': 'Falha na verificação',
   'reader.exit': 'Sair do leitor',
   'reader.enterFullscreen': 'Tela cheia (F11)',
   'reader.exitFullscreen': 'Sair da tela cheia (F11)',

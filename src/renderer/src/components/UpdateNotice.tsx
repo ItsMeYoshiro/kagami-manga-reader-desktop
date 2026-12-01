@@ -62,7 +62,7 @@ export function UpdateNotice(): React.ReactNode {
   return (
     <div
       role="status"
-      className="fixed right-5 bottom-5 z-50 w-[330px] rounded-panel border border-line bg-raised p-4 shadow-2xl"
+      className="fixed end-5 bottom-5 z-50 w-[330px] rounded-panel border border-line bg-raised p-4 shadow-2xl"
     >
       <div className="flex items-start gap-3">
         <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
