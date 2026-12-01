@@ -186,6 +186,8 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
       setSettings(patch)
       const next = new URLSearchParams(params)
       next.set('manual', '1')
+      // Adjusting width or fit must not leave an automatically selected scroll mode.
+      if (!patch.mode && continuous) next.set('flow', '1')
       if (patch.mode) {
         next.delete('flow')
         if (patch.mode === 'continuous') next.set('flow', '1')
