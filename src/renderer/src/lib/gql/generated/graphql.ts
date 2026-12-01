@@ -3587,6 +3587,27 @@ export type RestoreStatusQueryVariables = Exact<{
 
 export type RestoreStatusQuery = { restoreStatus: { state: BackupRestoreState, mangaProgress: number, totalManga: number } | null };
 
+export type CategoriesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type CategoriesQuery = { categories: { nodes: Array<{ id: number, name: string, order: number, default: boolean }> } };
+
+export type CreateCategoryMutationVariables = Exact<{
+  name: Scalars['String']['input'];
+}>;
+
+
+export type CreateCategoryMutation = { createCategory: { category: { id: number, name: string } } | null };
+
+export type UpdateMangaCategoriesMutationVariables = Exact<{
+  id: Scalars['Int']['input'];
+  add?: InputMaybe<Array<Scalars['Int']['input']> | Scalars['Int']['input']>;
+  remove?: InputMaybe<Array<Scalars['Int']['input']> | Scalars['Int']['input']>;
+}>;
+
+
+export type UpdateMangaCategoriesMutation = { updateMangaCategories: { manga: { id: number, categories: { nodes: Array<{ id: number }> } } } | null };
+
 export type DownloadStatusQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -3677,7 +3698,7 @@ export type UpdateExtensionMutation = { updateExtension: { extension: { pkgName:
 export type LibraryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type LibraryQuery = { mangas: { nodes: Array<{ id: number, title: string, thumbnailUrl: string | null, unreadCount: number, downloadCount: number, chapters: { totalCount: number }, lastReadChapter: { id: number, name: string } | null }> } };
+export type LibraryQuery = { mangas: { nodes: Array<{ id: number, title: string, thumbnailUrl: string | null, unreadCount: number, downloadCount: number, categories: { nodes: Array<{ id: number }> }, chapters: { totalCount: number }, lastReadChapter: { id: number, name: string } | null }> } };
 
 export type SetInLibraryMutationVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -3728,7 +3749,7 @@ export type MangaDetailQueryVariables = Exact<{
 }>;
 
 
-export type MangaDetailQuery = { manga: { id: number, title: string, author: string | null, artist: string | null, description: string | null, genre: Array<string>, status: MangaStatus, thumbnailUrl: string | null, realUrl: string | null, inLibrary: boolean, initialized: boolean, unreadCount: number, downloadCount: number, source: { id: string, displayName: string } | null, chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, scanlator: string | null, uploadDate: string, isRead: boolean, isBookmarked: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, sourceOrder: number }> } } };
+export type MangaDetailQuery = { manga: { id: number, title: string, author: string | null, artist: string | null, description: string | null, genre: Array<string>, status: MangaStatus, thumbnailUrl: string | null, realUrl: string | null, inLibrary: boolean, initialized: boolean, unreadCount: number, downloadCount: number, source: { id: string, displayName: string } | null, categories: { nodes: Array<{ id: number }> }, chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, scanlator: string | null, uploadDate: string, isRead: boolean, isBookmarked: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, sourceOrder: number }> } } };
 
 export type FetchMangaAndChaptersMutationVariables = Exact<{
   id: Scalars['Int']['input'];

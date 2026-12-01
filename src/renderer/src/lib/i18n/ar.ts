@@ -185,6 +185,14 @@ export const ar: Dictionary = {
   'settings.checkUpdates': 'إشعاري بالإصدارات الجديدة',
   'settings.checkUpdatesHint': 'يتحقق البرنامج من GitHub مرة عند التشغيل. وتتصل إضافات المانجا والمواقع التي تفتحها بالإنترنت أيضًا.',
 
+  // --- categories ------------------------------------------------------------
+  'categories.title': 'التصنيفات',
+  'categories.all': 'الكل',
+  'categories.new': '+ جديد',
+  'categories.newName': 'اسم التصنيف',
+  'categories.empty.title': 'لا شيء في هذا التصنيف',
+  'categories.empty.body': 'افتح عنوانًا من مكتبتك لإضافته هنا.',
+
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'النسخ الاحتياطي والاستعادة…',
   'backup.menuHint': 'صدّر المكتبة أو استعدها من ملف ‎.tachibk، وهو الصيغة نفسها التي يستخدمها Mihon وSuwayomi.',

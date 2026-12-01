@@ -229,6 +229,14 @@ export const ptBR = {
   'settings.checkUpdatesHint':
     'Pergunta ao GitHub, uma vez por abertura, qual é a versão mais recente. É a única requisição que o Kagami faz fora do próprio servidor.',
 
+  // --- categories ------------------------------------------------------------
+  'categories.title': 'Categorias',
+  'categories.all': 'Todos',
+  'categories.new': '+ Nova',
+  'categories.newName': 'Nome da categoria',
+  'categories.empty.title': 'Nada nesta categoria',
+  'categories.empty.body': 'Abra um título da biblioteca para colocá-lo aqui.',
+
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'Backup e restauração…',
   'backup.menuHint': 'Exporta ou restaura a biblioteca num arquivo .tachibk, o mesmo formato do Mihon e do Suwayomi.',

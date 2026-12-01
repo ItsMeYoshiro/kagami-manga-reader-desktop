@@ -9,6 +9,11 @@ export const LIBRARY_QUERY = gql`
         thumbnailUrl
         unreadCount
         downloadCount
+        categories {
+          nodes {
+            id
+          }
+        }
         # Total chapter count: together with unreadCount, this is what lets the
         # cover show how much of the series has gone by.
         chapters {

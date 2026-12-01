@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
-import { useLibrary } from '@/lib/queries'
+import { useCategories, useLibrary } from '@/lib/queries'
 import { MangaGrid } from '@/components/MangaGrid'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
 import { UpdateFilters } from '@/components/UpdateFilters'
-import { Button, Chip, EmptyState, ErrorNote, ScreenTitle, TopBar } from '@/components/ui'
+import { Button, Chip, EmptyState, ErrorNote, FilterChip, ScreenTitle, TopBar } from '@/components/ui'
 import { RefreshIcon } from '@/components/ui/Icons'
 import {
   STOP_UPDATE_MUTATION,
@@ -58,6 +58,20 @@ export function Library(): React.ReactNode {
   const stop = useMutation({ mutationFn: () => request(STOP_UPDATE_MUTATION) })
 
   const items = data?.mangas.nodes ?? []
+
+  // The chosen category lives in the URL: opening a title and coming back
+  // returns to the same shelf instead of to everything.
+  const categories = useCategories().data ?? []
+  const [params, setParams] = useSearchParams()
+  const categoryParam = Number(params.get('category'))
+  // A category deleted elsewhere (or restored away) falls back to all titles.
+  const category = categories.some((c) => c.id === categoryParam) ? categoryParam : null
+  const shown =
+    category === null ? items : items.filter((m) => m.categories.nodes.some((c) => c.id === category))
+  const pick = (id: number | null): void => {
+    setParams(id === null ? {} : { category: String(id) }, { replace: true })
+  }
+
   const unread = items.reduce((sum, m) => sum + m.unreadCount, 0)
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
@@ -109,6 +123,19 @@ export function Library(): React.ReactNode {
         )}
       </TopBar>
 
+      {categories.length > 0 && items.length > 0 ? (
+        <div className="flex shrink-0 gap-2 overflow-x-auto bg-surface px-6 pb-3">
+          <FilterChip active={category === null} onClick={() => pick(null)}>
+            {t('categories.all')}
+          </FilterChip>
+          {categories.map((c) => (
+            <FilterChip key={c.id} active={category === c.id} onClick={() => pick(c.id)}>
+              {c.name}
+            </FilterChip>
+          ))}
+        </div>
+      ) : null}
+
       {nothingUpdated ? (
         <p className="shrink-0 bg-warn/10 px-6 py-2.5 text-xs text-warn">
           {skippedAtTrigger > 0
@@ -132,8 +159,10 @@ export function Library(): React.ReactNode {
               </Button>
             }
           />
+        ) : shown.length === 0 ? (
+          <EmptyState title={t('categories.empty.title')} body={t('categories.empty.body')} />
         ) : (
-          <MangaGrid items={items} />
+          <MangaGrid items={shown} />
         )}
       </div>
     </div>

@@ -2,7 +2,8 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { LIBRARY_QUERY } from '@/lib/gql/operations/library'
 import { SOURCES_QUERY } from '@/lib/gql/operations/sources'
-import type { LibraryQuery, SourcesQuery } from '@/lib/gql/generated/graphql'
+import { CATEGORIES_QUERY } from '@/lib/gql/operations/categories'
+import type { CategoriesQuery, LibraryQuery, SourcesQuery } from '@/lib/gql/generated/graphql'
 
 /**
  * The queries more than one screen reads.
@@ -19,6 +20,19 @@ export function useLibrary(): UseQueryResult<LibraryQuery> {
   return useQuery({
     queryKey: ['library'],
     queryFn: () => request<LibraryQuery>(LIBRARY_QUERY),
+  })
+}
+
+/**
+ * The user's categories in their own order, without the built-in default
+ * bucket (see the note on CATEGORIES_QUERY).
+ */
+export function useCategories(): UseQueryResult<CategoriesQuery['categories']['nodes']> {
+  return useQuery({
+    queryKey: ['categories'],
+    queryFn: () => request<CategoriesQuery>(CATEGORIES_QUERY),
+    select: (data) =>
+      data.categories.nodes.filter((c) => !c.default).sort((a, b) => a.order - b.order),
   })
 }
 

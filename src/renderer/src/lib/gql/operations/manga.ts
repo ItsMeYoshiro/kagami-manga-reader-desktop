@@ -20,6 +20,11 @@ export const MANGA_DETAIL_QUERY = gql`
         id
         displayName
       }
+      categories {
+        nodes {
+          id
+        }
+      }
       chapters {
         nodes {
           id
