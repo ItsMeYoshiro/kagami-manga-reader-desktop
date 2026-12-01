@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile, type WindowState, type LocalSolverProbe, type OcrRegion, type OcrLanguage } from '../shared/types'
+import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile, type WindowState, type LocalSolverProbe, type ManagedSolverStatus, type OcrRegion, type OcrLanguage } from '../shared/types'
 
 /**
  * The only bridge between the renderer and Electron.
@@ -29,6 +29,8 @@ const api = {
       ipcRenderer.invoke(IPC.siteOpenServerWebView, url),
     probeSolver: (url: string): Promise<LocalSolverProbe> =>
       ipcRenderer.invoke(IPC.siteProbeSolver, url),
+    getManagedSolverStatus: (): Promise<ManagedSolverStatus> =>
+      ipcRenderer.invoke(IPC.siteGetManagedSolverStatus),
   },
   reader: {
     ocr: (region: OcrRegion, language: OcrLanguage): Promise<string> => ipcRenderer.invoke(IPC.readerOcr, region, language),

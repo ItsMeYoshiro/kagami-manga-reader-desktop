@@ -6,8 +6,11 @@ import { IPC, type ServerStatus, type WindowState } from '../shared/types'
 import { openSiteBrowser, openServerVerification, probeLocalSolver } from './site-verification'
 import type { UserAgentProfile } from '../shared/types'
 import { ocrVisibleReader } from './ocr'
+import { SolverManager } from './solver/manager'
+import { autoConfigureBundledSolver } from './solver/auto-configure'
 
 const server = new ServerManager()
+const solver = new SolverManager()
 let mainWindow: BrowserWindow | null = null
 
 function windowState(): WindowState {
@@ -100,6 +103,7 @@ if (!app.requestSingleInstanceLock()) {
       openServerVerification(url, server.getStatus().baseUrl),
     )
     ipcMain.handle(IPC.siteProbeSolver, (_event, url: string) => probeLocalSolver(url))
+    ipcMain.handle(IPC.siteGetManagedSolverStatus, () => solver.getStatus())
     ipcMain.handle(IPC.readerOcr, (_event, region, language) => ocrVisibleReader(mainWindow, region, language))
     ipcMain.handle(IPC.windowGetState, () => windowState())
     ipcMain.handle(IPC.windowSetFullScreen, (_event, enabled: boolean) => {
@@ -111,10 +115,28 @@ if (!app.requestSingleInstanceLock()) {
     server.on('status', (status: ServerStatus) => {
       mainWindow?.webContents.send(IPC.serverStatusChanged, status)
     })
+    solver.on('status', (status) => {
+      mainWindow?.webContents.send(IPC.siteManagedSolverStatusChanged, status)
+    })
 
     createWindow()
     // Does not block the window: the renderer shows progress over IPC.
-    void server.start()
+    // Bring up both bundled services in parallel. Source requests do not
+    // trigger an implicit process start, so a running library stays responsive.
+    void Promise.all([server.start(), solver.start()]).then(async () => {
+      // Only change settings in the JVM that Kagami started, once. Respect an
+      // external backend or a user's later explicit disable/custom endpoint.
+      if (server.getStatus().phase !== 'ready' ||
+          !['ready', 'external'].includes(solver.getStatus().phase)) return
+      try {
+        await autoConfigureBundledSolver(
+          server.getStatus().baseUrl,
+          join(app.getPath('userData'), 'managed-solver-configured-v1'),
+        )
+      } catch (cause) {
+        console.warn('[solver] Could not auto-configure Suwayomi:', cause)
+      }
+    }).catch((cause) => console.error('[solver] Startup failed:', cause))
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -126,6 +148,6 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   // The JVM is our child: it has to die with us, or it is orphaned holding the port.
-  app.on('before-quit', () => server.stop())
-  process.on('exit', () => server.stop())
+  app.on('before-quit', () => { server.stop(); solver.stop() })
+  process.on('exit', () => { server.stop(); solver.stop() })
 }

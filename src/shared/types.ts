@@ -44,6 +44,10 @@ export interface UpdateInfo {
 
 export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
 export type LocalSolverProbe = { reachable: boolean; status?: number }
+export type ManagedSolverStatus = {
+  phase: 'idle' | 'starting' | 'ready' | 'external' | 'missing' | 'failed' | 'stopped'
+  detail?: string
+}
 export type OcrRegion = { x: number; y: number; width: number; height: number }
 export type OcrLanguage = 'eng' | 'ara+eng'
 
@@ -58,6 +62,8 @@ export const IPC = {
   siteOpenBrowser: 'site:openBrowser',
   siteOpenServerWebView: 'site:openServerWebView',
   siteProbeSolver: 'site:probeSolver',
+  siteGetManagedSolverStatus: 'site:getManagedSolverStatus',
+  siteManagedSolverStatusChanged: 'site:managedSolverStatusChanged',
   readerOcr: 'reader:ocr',
   windowGetState: 'window:getState',
   windowSetFullScreen: 'window:setFullScreen',

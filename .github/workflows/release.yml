@@ -31,6 +31,7 @@ permissions:
 
 env:
   SUWAYOMI: v2.3.2243
+  FLARESOLVERR: v3.5.2
 
 jobs:
   windows:
@@ -68,6 +69,54 @@ jobs:
           if (-not (Test-Path "../server/${name}/bin/Suwayomi-Server.jar")) {
             Get-ChildItem -Recurse ../server | Select-Object -First 20 FullName
             throw "the bundle did not unpack where the build expects it"
+          }
+
+      # A pinned, hash-verified upstream binary, bundled in the installer. No
+      # runtime download, Docker installation or separate console is needed.
+      - name: Fetch bundled FlareSolverr
+        shell: pwsh
+        run: |
+          curl.exe -fL --retry 3 -o flaresolverr.zip `
+            "https://github.com/FlareSolverr/FlareSolverr/releases/download/$env:FLARESOLVERR/flaresolverr_windows_x64.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download FlareSolverr' }
+          $hash = (Get-FileHash -Algorithm SHA256 flaresolverr.zip).Hash.ToLowerInvariant()
+          if ($hash -ne '309abd7c821546325ae6c509b40d969c5e39034be2314d21b3f5e0517feda7a7') {
+            throw "FlareSolverr release checksum mismatch: $hash"
+          }
+          New-Item -ItemType Directory -Force ../solver | Out-Null
+          tar.exe -xf flaresolverr.zip -C ../solver
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract FlareSolverr' }
+          Remove-Item flaresolverr.zip
+          if (-not (Test-Path '../solver/flaresolverr/flaresolverr.exe')) {
+            Get-ChildItem -Recurse ../solver | Select-Object -First 20 FullName
+            throw 'FlareSolverr executable not found in bundle'
+          }
+          Copy-Item 'third_party/FLARESOLVERR_LICENSE' '../solver/flaresolverr/FLARESOLVERR_LICENSE' -Force
+
+      - name: Check bundled FlareSolverr starts on Windows
+        shell: pwsh
+        run: |
+          $env:HOST = '127.0.0.1'
+          $env:PORT = '8191'
+          $env:HEADLESS = 'true'
+          $path = (Resolve-Path '../solver/flaresolverr/flaresolverr.exe').Path
+          $solverProcess = Start-Process -FilePath $path -WorkingDirectory (Split-Path $path) `
+            -PassThru -WindowStyle Hidden -RedirectStandardOutput solver-stdout.log -RedirectStandardError solver-stderr.log
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 90; $attempt++) {
+              Start-Sleep -Seconds 1
+              try {
+                $response = Invoke-RestMethod -Uri 'http://127.0.0.1:8191/' -TimeoutSec 3
+                if ($response.msg -match '(FlareSolverr|Byparr) is ready') { $ready = $true; break }
+              } catch { }
+              if ($solverProcess.HasExited) { throw 'FlareSolverr exited while starting' }
+            }
+            if (-not $ready) { throw 'Bundled FlareSolverr did not respond in 90 seconds' }
+          } finally {
+            taskkill.exe /PID $solverProcess.Id /T /F 2>$null | Out-Null
+            Get-Content solver-stdout.log -Tail 25 -ErrorAction SilentlyContinue
+            Get-Content solver-stderr.log -Tail 25 -ErrorAction SilentlyContinue
           }
 
       - run: npm ci

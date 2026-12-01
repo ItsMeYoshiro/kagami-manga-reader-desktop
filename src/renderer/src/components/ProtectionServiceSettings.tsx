@@ -15,7 +15,7 @@ type Settings = { settings: {
 } }
 const DEFAULT_URL = 'http://127.0.0.1:8191'
 
-/** Optional service the user runs themselves; never starts a solver or sends traffic implicitly. */
+/** Bundled local solver starts with Kagami; custom endpoints remain optional. */
 export function ProtectionServiceSettings(): React.ReactNode {
   const t = useT()
   const qc = useQueryClient()
@@ -27,6 +27,11 @@ export function ProtectionServiceSettings(): React.ReactNode {
   const [saved, setSaved] = useState(false)
   const [testing, setTesting] = useState(false)
   const [reachable, setReachable] = useState<boolean | null>(null)
+  const managed = useQuery({
+    queryKey: ['managed-solver-status'],
+    queryFn: () => platform.getManagedSolverStatus(),
+    refetchInterval: 4000,
+  })
   const settings = useQuery({
     queryKey: ['site-protection-settings'],
     queryFn: () => request<Settings>(SITE_PROTECTION_QUERY),
@@ -90,6 +95,17 @@ export function ProtectionServiceSettings(): React.ReactNode {
     <div className="mt-4 border-t border-line pt-3">
       <h3 className="mb-1 text-sm font-semibold">{t('site.solver.title')}</h3>
       <p className="mb-2 text-xs leading-relaxed text-txt3">{t('site.solver.help')}</p>
+      {managed.data ? (
+        <p role="status" className={`mb-3 rounded-lg border border-line p-2 text-xs ${['ready', 'external'].includes(managed.data.phase) ? 'text-accent' : 'text-txt2'}`}>
+          {managed.data.phase === 'ready' ? t('site.solver.managedReady')
+            : managed.data.phase === 'external' ? t('site.solver.managedExternal')
+            : managed.data.phase === 'starting' ? t('site.solver.managedStarting')
+            : managed.data.phase === 'missing' ? t('site.solver.managedMissing')
+            : managed.data.phase === 'failed' ? t('site.solver.managedFailed')
+            : t('site.solver.managedStarting')}
+          {managed.data.detail ? <span className="mt-1 block break-words" dir="ltr">{managed.data.detail}</span> : null}
+        </p>
+      ) : null}
       {settings.data?.settings.kcefEnabled === false ? <p role="alert" className="mb-3 rounded-lg bg-warn/10 p-2 text-xs text-warn">{t('site.webviewDisabled')}</p> : null}
       <label className="mb-2 flex cursor-pointer items-center gap-2 text-xs text-txt2">
         <input

@@ -85,13 +85,23 @@ The server starts with no sources, but the app handles that: it registers the
   Keiyoushi uses its current `repo/index.pb` catalog.
 - On a source's Browse screen, click **Verify site**. The **Suwayomi WebView**
   opens a browser controlled by the backend for manual sign-in or a human
-  challenge; paste the site URL copied to the clipboard. The optional separate
+  challenge; it preloads the source address when supported (also copied to the
+  clipboard as a fallback). The optional separate
   browser maintains persistent cookies and a stable, per-site desktop/mobile
   user-agent setting, **but it does not share those cookies with Suwayomi**.
-- If you independently run a local FlareSolverr-compatible service, its URL
-  and enable switch are available in the same dialog. Kagami does **not**
-  bundle or launch such a service, and neither service nor WebView guarantees
-  overcoming a website's protections. Use only with sites that permit access.
+- The official **Windows x64 installer bundles FlareSolverr v3.5.2**, starts it
+  hidden alongside Kagami and checks its readiness on `127.0.0.1:8191`. If a
+  compatible service is already running, Kagami attaches to it and never
+  terminates it; the bundled child stops when Kagami quits. It checks health
+  periodically and retries after an unexpected exit. The **Kagami-managed**
+  Suwayomi server is configured to use this local service **once** on the first
+  successful startup. Turning the integration off afterward or choosing another
+  endpoint is respected. Custom or external Suwayomi servers are not modified.
+  The local service is not installed system-wide and does not run while Kagami
+  is closed. Source-site policies still apply; no solver guarantees access.
+- The bundled solver is distributed under the MIT license; its original
+  copyright and notice are included in `third_party/FLARESOLVERR_LICENSE`.
+  The installer is larger because it contains the upstream solver and browser.
 
 ## Endless reading and automatic progress
 
