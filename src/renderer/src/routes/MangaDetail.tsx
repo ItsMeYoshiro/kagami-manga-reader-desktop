@@ -181,7 +181,7 @@ export function MangaDetail(): React.ReactNode {
                 </Button>
               </div>
 
-              <SourceMigration manga={manga} />
+              {manga.inLibrary ? <SourceMigration manga={manga} /> : null}
               {manga.inLibrary ? <MangaCategories mangaId={mangaId} assigned={((manga as typeof manga & { categories?: { nodes: { id: number }[] } }).categories?.nodes ?? []).map((category) => category.id)} /> : null}
 
               {manga.description ? (

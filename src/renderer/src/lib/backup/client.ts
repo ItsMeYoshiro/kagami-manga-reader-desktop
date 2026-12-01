@@ -1,5 +1,6 @@
 import { assetUrl } from '@/lib/gql/client'
 import { isSupportedBackupFile } from './validation'
+import { VALIDATE_BACKUP_QUERY, RESTORE_BACKUP_MUTATION } from '@/lib/gql/operations/backup'
 
 /** Suwayomi's GraphQL Upload scalar uses the multipart request specification. */
 async function uploadBackup<T>(document: string, file: File): Promise<T> {
@@ -22,18 +23,11 @@ export type BackupValidation = {
 }
 
 export function validateBackup(file: File): Promise<BackupValidation> {
-  return uploadBackup(`query CheckImportedBackup($backup: Upload!) {
-    validateBackup(input: { backup: $backup }) {
-      missingSources { name }
-      missingTrackers { name }
-    }
-  }`, file)
+  return uploadBackup(VALIDATE_BACKUP_QUERY, file)
 }
 
 export function restoreBackup(file: File): Promise<{ restoreBackup: { id: string } }> {
-  return uploadBackup(`mutation RestoreImportedBackup($backup: Upload!) {
-    restoreBackup(input: { backup: $backup }) { id }
-  }`, file)
+  return uploadBackup(RESTORE_BACKUP_MUTATION, file)
 }
 
 export function validateBackupFile(file: File): void {

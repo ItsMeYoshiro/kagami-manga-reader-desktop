@@ -3,14 +3,14 @@ import { request } from '@/lib/gql/client'
 import { CATEGORIES_QUERY, CHANGE_MANGA_CATEGORY_MUTATION } from '@/lib/gql/operations/categories'
 import { useT } from '@/lib/i18n'
 
-type Category = { id: number; name: string; default: boolean }
+import { visibleCategories, type CategoryResponse } from '@/lib/categories'
 
 export function MangaCategories({ mangaId, assigned }: { mangaId: number; assigned: number[] }): React.ReactNode {
   const t = useT()
   const qc = useQueryClient()
   const categories = useQuery({
     queryKey: ['categories'],
-    queryFn: () => request<{ categories: { nodes: Category[] } }>(CATEGORIES_QUERY),
+    queryFn: () => request<CategoryResponse>(CATEGORIES_QUERY),
   })
   const change = useMutation({
     mutationFn: ({ id, checked }: { id: number; checked: boolean }) =>
@@ -18,10 +18,11 @@ export function MangaCategories({ mangaId, assigned }: { mangaId: number; assign
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
       void qc.invalidateQueries({ queryKey: ['library'] })
+      void qc.invalidateQueries({ queryKey: ['categories'] })
     },
   })
 
-  const options = (categories.data?.categories.nodes ?? []).filter((cat) => !cat.default)
+  const options = visibleCategories(categories.data?.categories.nodes ?? [])
   if (!options.length) return null
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-txt2">

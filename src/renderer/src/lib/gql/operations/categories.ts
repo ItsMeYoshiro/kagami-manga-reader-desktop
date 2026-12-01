@@ -2,7 +2,7 @@ import { gql } from 'graphql-request'
 
 export const CATEGORIES_QUERY = gql`
   query LibraryCategories {
-    categories { nodes { id name default } }
+    categories { nodes { id name default order mangas { totalCount } } }
   }
 `
 

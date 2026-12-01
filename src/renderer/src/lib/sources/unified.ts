@@ -57,14 +57,17 @@ export function matchChapterProgress(source: ComparableChapter[], destination: C
     if (!from.isRead && from.lastPageRead <= 0) continue
     const numberValid = Number.isFinite(from.chapterNumber) && from.chapterNumber > 0
     const name = normalizeMangaTitle(from.name)
-    const to = destination.find((candidate) => {
-      if (used.has(candidate.id)) return false
-      if (numberValid && candidate.chapterNumber > 0) {
+    const candidates = destination.filter(candidate => {
+      const candidateNumberValid = Number.isFinite(candidate.chapterNumber) && candidate.chapterNumber > 0
+      if (numberValid && candidateNumberValid) {
         return Math.abs(candidate.chapterNumber - from.chapterNumber) < 0.0001
       }
-      return !!name && name === normalizeMangaTitle(candidate.name)
+      return !numberValid && !candidateNumberValid && !!name && name === normalizeMangaTitle(candidate.name)
     })
-    if (!to) continue
+    // Do not guess between duplicate editions with the same chapter number.
+    const exact = candidates.filter(candidate => !!name && name === normalizeMangaTitle(candidate.name))
+    const to = candidates.length === 1 ? candidates[0] : exact.length === 1 ? exact[0] : undefined
+    if (!to || used.has(to.id)) continue
     used.add(to.id)
     matches.push({ from, to })
   }

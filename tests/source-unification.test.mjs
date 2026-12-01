@@ -27,3 +27,10 @@ test('migration copies only reliable chapter-number matches, never a shifted ind
   ]
   assert.deepEqual(matchChapterProgress(old, newest).map((pair) => [pair.from.id, pair.to.id]), [[1, 7], [3, 9]])
 })
+
+test('ambiguous editions are skipped rather than guessing', () => {
+  const chapter = (id, name, chapterNumber) => ({id,name,chapterNumber,isRead:true,lastPageRead:4})
+  assert.deepEqual(matchChapterProgress([chapter(1,'Ch 4',4)], [chapter(2,'A',4),chapter(3,'B',4)]), [])
+  assert.equal(matchChapterProgress([chapter(1,'Ch 4',4)], [chapter(2,'Ch 4',4),chapter(3,'B',4)])[0].to.id,2)
+  assert.deepEqual(matchChapterProgress([chapter(1,'Extra',0)], [chapter(2,'Extra',4)]), [])
+})

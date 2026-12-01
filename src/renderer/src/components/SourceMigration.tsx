@@ -8,6 +8,7 @@ import { SEARCH_SOURCE_MUTATION } from '@/lib/gql/operations/sources'
 import { FETCH_MANGA_AND_CHAPTERS_MUTATION, MANGA_DETAIL_QUERY } from '@/lib/gql/operations/manga'
 import { SET_IN_LIBRARY_MUTATION } from '@/lib/gql/operations/library'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
+import { CHANGE_MANGA_CATEGORY_MUTATION } from '@/lib/gql/operations/categories'
 import { COPY_READ_CHAPTERS_MUTATION } from '@/lib/gql/operations/migration'
 import type { MangaDetailQuery, SearchSourceMutation } from '@/lib/gql/generated/graphql'
 import { matchChapterProgress, normalizeMangaTitle } from '@/lib/sources/unified'
@@ -89,25 +90,29 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
   }
 
   const pairs = target ? matchChapterProgress(manga.chapters.nodes, target.chapters.nodes) : []
+  const categories = manga.categories.nodes.map(c => c.id).filter(id => id !== 0)
+  const progressed = manga.chapters.nodes.filter(c => c.isRead || c.lastPageRead > 0).length
   const readPairs = pairs.filter(({ from, to }) => from.isRead && !to.isRead)
   const partialPairs = pairs.filter(({ from, to }) => !from.isRead && !to.isRead && from.lastPageRead > 0)
   const copyProgress = async (): Promise<void> => {
-    if (!target || !selected || !pairs.length) return
+    if (!target || !selected || copying) return
     setCopying(true)
     setError('')
     try {
       // A failed request leaves the original intact. Retries are idempotent.
       await request(SET_IN_LIBRARY_MUTATION, { id: target.id, inLibrary: true })
+      if (categories.length) await request(CHANGE_MANGA_CATEGORY_MUTATION, { id: target.id, add: categories, remove: [] })
       if (readPairs.length) {
         await request(COPY_READ_CHAPTERS_MUTATION, { ids: readPairs.map(({ to }) => to.id) })
       }
       for (const { from, to } of partialPairs) {
         const copied = (to.pageCount ?? 0) > 0 ? Math.min(from.lastPageRead, (to.pageCount ?? 1) - 1) : from.lastPageRead
         const page = Math.max(to.lastPageRead, copied)
-        await request(SAVE_PROGRESS_MUTATION, { id: to.id, lastPageRead: Math.max(0, page), isRead: false })
+        await request(SAVE_PROGRESS_MUTATION, { id: to.id, lastPageRead: Math.max(0, page), isRead: null })
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['library'] }),
+        qc.invalidateQueries({ queryKey: ['categories'] }),
         qc.invalidateQueries({ queryKey: ['manga', target.id] }),
       ])
       navigate(`/manga/${target.id}`)
@@ -141,8 +146,8 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
           {!loading && !candidates.length ? <p className="mt-2 text-txt3">{t('migration.noCandidates')}</p> : null}
           {target ? (
             <div className="mt-3 border-t border-line pt-3">
-              <p className="mb-2 text-txt2">{t('migration.matchCount', { matches: pairs.length, total: manga.chapters.nodes.length })}</p>
-              <button disabled={copying || !pairs.length} onClick={() => void copyProgress()} className="rounded-lg bg-accent px-3 py-2 font-semibold text-accent-ink disabled:opacity-50">
+              <p className="mb-2 text-txt2">{t('migration.matchCount', { matches: pairs.length, total: progressed })}</p>
+              <button disabled={copying} onClick={() => void copyProgress()} className="rounded-lg bg-accent px-3 py-2 font-semibold text-accent-ink disabled:opacity-50">
                 {copying ? t('migration.copying') : t('migration.copy')}
               </button>
               <p className="mt-2 text-txt3">{t('migration.safe')}</p>

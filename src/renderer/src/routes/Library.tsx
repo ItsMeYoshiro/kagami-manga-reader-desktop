@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useLibrary } from '@/lib/queries'
@@ -13,6 +13,7 @@ import { RefreshIcon } from '@/components/ui/Icons'
 import { CATEGORIES_QUERY, CREATE_CATEGORY_MUTATION } from '@/lib/gql/operations/categories'
 import { SYNC_LIBRARY_MUTATION } from '@/lib/gql/operations/backup'
 import { BackupCenter } from '@/components/BackupCenter'
+import { visibleCategories, type CategoryResponse } from '@/lib/categories'
 import {
   STOP_UPDATE_MUTATION,
   UPDATE_LIBRARY_MUTATION,
@@ -26,12 +27,20 @@ export function Library(): React.ReactNode {
   const { running, done, total, skipped, lastUpdate, connected } = useLibraryUpdate()
 
   const { data, isLoading, error } = useLibrary()
-  const [categoryId, setCategoryId] = useState('all')
+  const [params, setParams] = useSearchParams()
+  const requestedCategory = params.get('category') ?? 'all'
   const [categoryName, setCategoryName] = useState('')
   const categories = useQuery({
     queryKey: ['categories'],
-    queryFn: () => request<{ categories: { nodes: { id: number; name: string; default: boolean }[] } }>(CATEGORIES_QUERY),
+    queryFn: () => request<CategoryResponse>(CATEGORIES_QUERY),
   })
+  const options = visibleCategories(categories.data?.categories.nodes ?? [])
+  const categoryId = options.some(c => String(c.id) === requestedCategory) ? requestedCategory : 'all'
+  const setCategoryId = (id: string) => {
+    const next = new URLSearchParams(params)
+    if (id === 'all') next.delete('category'); else next.set('category', id)
+    setParams(next, { replace: true })
+  }
   const createCategory = useMutation({
     mutationFn: (name: string) => request(CREATE_CATEGORY_MUTATION, { name }),
     onSuccess: () => { setCategoryName(''); void qc.invalidateQueries({ queryKey: ['categories'] }) },
@@ -135,7 +144,7 @@ export function Library(): React.ReactNode {
         <label htmlFor="category-filter">{t('categories.title')}</label>
         <select id="category-filter" className="rounded-lg border border-line bg-raised px-2 py-1.5" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
           <option value="all">{t('categories.all')}</option>
-          {(categories.data?.categories.nodes ?? []).filter((cat) => !cat.default).map((cat) => (
+          {options.map((cat) => (
             <option key={cat.id} value={cat.id}>{cat.name}</option>
           ))}
         </select>
