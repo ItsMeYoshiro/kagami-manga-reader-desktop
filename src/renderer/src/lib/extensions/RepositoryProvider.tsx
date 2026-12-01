@@ -15,10 +15,16 @@ import type {
 /**
  * The community repository that took over after official Tachiyomi ended. It
  * is where practically every extension anyone would use today comes from.
+ *
+ * Spelled exactly the way the server stores it, because that spelling is what
+ * `registered` compares against. The catalogue is protobuf now; Suwayomi
+ * rewrites the old `raw.githubusercontent.com/.../index.min.json` (which lists
+ * only two placeholders) to this same URL, so installs that registered the old
+ * one already hold this entry, and adding it again is a no-op.
  */
 export const REPOSITORY = {
   name: 'Keiyoushi',
-  indexUrl: 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json',
+  indexUrl: 'https://github.com/keiyoushi/extensions/raw/repo/index.pb',
 }
 
 type RepositoryState = {
@@ -55,6 +61,12 @@ export function RepositoryProvider({ children }: { children: ReactNode }): React
     queryFn: () => request<ExtensionStoresQuery>(EXTENSION_STORES_QUERY),
   })
 
+  const nodes = stores.data?.extensionStores.nodes ?? []
+  // Ours specifically: a repository the user added by hand does not stand in
+  // for the one every source comes from.
+  const current = nodes.find((n) => n.indexUrl === REPOSITORY.indexUrl)
+  const registered = current !== undefined
+
   const registration = useMutation({
     mutationFn: async () => {
       await request<AddExtensionStoreMutation>(ADD_EXTENSION_STORE_MUTATION, {
@@ -71,9 +83,6 @@ export function RepositoryProvider({ children }: { children: ReactNode }): React
     },
   })
 
-  const nodes = stores.data?.extensionStores.nodes ?? []
-  const registered = nodes.length > 0
-
   // One automatic attempt per session. Without the guard, a network failure
   // would become a re-registration loop on every refetch of the list.
   const attempted = useRef(false)
@@ -87,7 +96,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }): React
   return (
     <Ctx.Provider
       value={{
-        name: nodes[0]?.name ?? REPOSITORY.name,
+        name: current?.name ?? REPOSITORY.name,
         registered,
         registering: registration.isPending,
         error: (registration.error as Error | null) ?? null,
