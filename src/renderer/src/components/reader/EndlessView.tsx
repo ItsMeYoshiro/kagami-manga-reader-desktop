@@ -51,6 +51,7 @@ function EndlessPage({
       if (!entry.isIntersecting) {
         const height = container.getBoundingClientRect().height
         if (height > 0) setMeasuredHeight(height)
+        setResolved(false)
       }
       setNear(entry.isIntersecting)
     }, { root: rootRef.current, rootMargin: '1600px 0px', threshold: 0 })
@@ -65,9 +66,9 @@ function EndlessPage({
       data-index={index}
       data-count={count}
       className={ITEM_CLASS[fit]}
-      style={!near
-        ? measuredHeight ? { height: measuredHeight } : { minHeight: '65vh' }
-        : !resolved && fit !== 'height' ? { minHeight: '65vh' } : undefined}
+      style={!near || !resolved || failed
+        ? measuredHeight ? { minHeight: measuredHeight } : { minHeight: '65vh' }
+        : undefined}
     >
       {near ? failed ? (
         <button
@@ -231,8 +232,9 @@ export function EndlessView({
     if (!root || !page) return
     const pageBox = page.getBoundingClientRect()
     const rootBox = root.getBoundingClientRect()
-    root.scrollTop += pageBox.top - rootBox.top + (ratio * pageBox.height)
+    root.scrollTop += pageBox.top - rootBox.top + ratio * pageBox.height - (restoredAnchor ? root.clientHeight / 2 : 0)
     restoredRef.current = true
+    onPosition({ id: first.id, index, count: first.pages.length })
   }, [first.id, first.pages.length, restoredIndex, restoredAnchor?.page, restoredAnchor?.ratio])
 
   const onScroll = (): void => {
@@ -246,6 +248,7 @@ export function EndlessView({
       const chapterId = Number(page.dataset.chapter)
       const index = Number(page.dataset.index)
       const ratio = Math.max(0, Math.min(1, (middle - box.top) / Math.max(1, box.height)))
+      onPosition({ id: chapterId, index, count: Number(page.dataset.count) })
       latestAnchorRef.current = { chapterId, page: index, ratio }
       if (Date.now() - lastSavedAtRef.current > 600) {
         onAnchor(chapterId, index, ratio)
@@ -269,7 +272,7 @@ export function EndlessView({
   }
 
   return (
-    <div ref={rootRef} onScroll={onScroll} className="h-full w-full overflow-y-auto overflow-x-hidden" role="region" aria-label={t('reader.endless.region')}>
+    <div ref={rootRef} onScroll={onScroll} className="h-full w-full overflow-auto" role="region" aria-label={t('reader.endless.region')}>
       {segments.map((chapter, segmentIndex) => (
         <section key={chapter.id} data-segment-chapter={chapter.id}>
           {segmentIndex > 0 ? (

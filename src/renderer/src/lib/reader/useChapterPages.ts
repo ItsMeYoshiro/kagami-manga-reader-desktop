@@ -1,85 +1,60 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { assetUrl, request } from '@/lib/gql/client'
 import { FETCH_CHAPTER_PAGES_MUTATION, READER_CHAPTER_QUERY } from '@/lib/gql/operations/reader'
-import type {
-  FetchChapterPagesMutation,
-  ReaderChapterQuery,
-} from '@/lib/gql/generated/graphql'
+import type { FetchChapterPagesMutation, ReaderChapterQuery } from '@/lib/gql/generated/graphql'
 
-/** The chapter as the reader sees it: its own fields plus its siblings. */
 export type ReaderChapter = ReaderChapterQuery['chapter']
-
 export interface ChapterPages {
   chapter: ReaderChapter | undefined
-  /** Absolute URLs in reading order. Empty until the fetch resolves. */
   pages: string[]
-  /** The page being read. */
   index: number
   setIndex: Dispatch<SetStateAction<number>>
   isLoading: boolean
   error: Error | null
+  retry: () => void
 }
 
-/**
- * Loads one chapter: its metadata, its page URLs, and where to open it.
- *
- * The pages come from a mutation rather than a query because asking for them
- * can send the server off to the remote source.
- *
- * The page cursor lives in here, not in the route, because loading is what
- * decides it -- zero on arriving at a chapter, then the saved position once
- * the pages exist and there is finally something for that number to index.
- * Restoring any earlier would land on a page that is not there yet.
- */
-export function useChapterPages(id: number): ChapterPages {
-  const [index, setIndex] = useState(0)
-
+/** Key both requests by chapter: a late response from another chapter must never
+ * populate this reader. FetchChapterPages is a read-like GraphQL mutation. */
+export function useChapterPages(id: number, localPage?: number): ChapterPages {
+  const enabled = Number.isSafeInteger(id) && id > 0
   const chapterQuery = useQuery({
     queryKey: ['reader-chapter', id],
     queryFn: () => request<ReaderChapterQuery>(READER_CHAPTER_QUERY, { chapterId: id }),
-    enabled: Number.isFinite(id),
+    enabled,
+    staleTime: 0,
+    refetchOnReconnect: false,
+  })
+  const pagesQuery = useQuery({
+    queryKey: ['reader-pages', id],
+    queryFn: () => request<FetchChapterPagesMutation>(FETCH_CHAPTER_PAGES_MUTATION, { chapterId: id }),
+    enabled,
+    staleTime: 0,
+    refetchOnReconnect: false,
+    retry: false,
   })
   const chapter = chapterQuery.data?.chapter
-
-  const pagesMutation = useMutation({
-    mutationFn: (target: number) =>
-      request<FetchChapterPagesMutation>(FETCH_CHAPTER_PAGES_MUTATION, { chapterId: target }),
-  })
-
-  // Fires once per chapter. The ref stops a refetch when the effect re-runs
-  // because the mutation's identity changed.
-  const fetchedFor = useRef<number | null>(null)
-  const { mutate: fetchPages } = pagesMutation
-  useEffect(() => {
-    if (!Number.isFinite(id) || fetchedFor.current === id) return
-    fetchedFor.current = id
-    setIndex(0)
-    fetchPages(id)
-  }, [id, fetchPages])
-
   const pages = useMemo(
-    () => (pagesMutation.data?.fetchChapterPages?.pages ?? []).map((p) => assetUrl(p) ?? p),
-    [pagesMutation.data],
+    () => (pagesQuery.data?.fetchChapterPages?.pages ?? []).map((url) => assetUrl(url) ?? url),
+    [pagesQuery.data],
   )
-
-  // Resume where the reader left off, but only once the pages exist.
-  const restored = useRef<number | null>(null)
-  useEffect(() => {
-    if (pages.length === 0 || !chapter || restored.current === id) return
-    restored.current = id
-    const saved = chapter.lastPageRead
-    if (saved > 0 && saved < pages.length) setIndex(saved)
-  }, [pages.length, chapter, id])
-
+  const [cursor, setCursor] = useState<{ id: number; index: number } | null>(null)
+  const saved = localPage ?? pagesQuery.data?.fetchChapterPages?.chapter?.lastPageRead ?? chapter?.lastPageRead ?? 0
+  const clamp = (value: number): number => Math.min(Math.max(0, pages.length - 1), Math.max(0, value))
+  const index = clamp(cursor?.id === id ? cursor.index : saved)
+  const setIndex: Dispatch<SetStateAction<number>> = useCallback((next) => {
+    setCursor((old) => {
+      const previous = old?.id === id ? old.index : index
+      const value = typeof next === 'function' ? next(previous) : next
+      return { id, index: Math.min(Math.max(0, pages.length - 1), Math.max(0, value)) }
+    })
+  }, [id, index, pages.length])
   return {
-    chapter,
-    pages,
-    index,
-    setIndex,
-    isLoading: pagesMutation.isPending || chapterQuery.isLoading,
-    // Only the page fetch is surfaced. A chapter whose metadata failed but
-    // whose pages arrived is still readable, just without a title.
-    error: (pagesMutation.error as Error | null) ?? null,
+    chapter, pages, index, setIndex,
+    // Wait for fresh metadata and page URLs before mounting/restoring the view.
+    isLoading: enabled && (pagesQuery.isFetching || chapterQuery.isFetching) && (!pagesQuery.data || !chapterQuery.data || cursor === null),
+    error: enabled ? pagesQuery.error ?? chapterQuery.error : new Error('Invalid chapter ID'),
+    retry: () => { if (enabled) { void pagesQuery.refetch(); void chapterQuery.refetch() } },
   }
 }

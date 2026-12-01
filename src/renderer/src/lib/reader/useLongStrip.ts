@@ -27,12 +27,15 @@ export function useLongStrip(pages: string[]): boolean | null {
     setLongStrip(null)
     if (pages.length === 0) return
     let cancelled = false
+    const pending: HTMLImageElement[] = []
+    const timeout = setTimeout(() => { if (!cancelled) { cancelled = true; setLongStrip(false); for (const img of pending) { img.onload = null; img.onerror = null; img.removeAttribute('src') } } }, 4000)
 
     // Measuring costs nothing extra in practice: these are the pages the
     // reader is about to request anyway, and the browser cache serves both.
     const ratioOf = (url: string): Promise<number | null> =>
       new Promise((resolve) => {
         const img = new Image()
+        pending.push(img)
         img.onload = () =>
           resolve(img.naturalWidth > 0 ? img.naturalHeight / img.naturalWidth : null)
         img.onerror = () => resolve(null)
@@ -41,12 +44,15 @@ export function useLongStrip(pages: string[]): boolean | null {
 
     void Promise.all(pages.slice(0, SAMPLE_SIZE).map(ratioOf)).then((ratios) => {
       const measured = ratios.filter((r): r is number => r !== null)
-      if (cancelled || measured.length === 0) return
-      setLongStrip(Math.max(...measured) >= LONG_STRIP_RATIO)
+      if (cancelled) return
+      clearTimeout(timeout)
+      setLongStrip(measured.length > 0 && Math.max(...measured) >= LONG_STRIP_RATIO)
     })
 
     return () => {
       cancelled = true
+      clearTimeout(timeout)
+      for (const img of pending) { img.onload = null; img.onerror = null; img.removeAttribute('src') }
     }
   }, [pages])
 

@@ -25,7 +25,7 @@ import {
 } from '@/lib/reader/settings'
 import { PagedView } from '@/components/reader/PagedView'
 import { EndlessView, type ReadingPosition } from '@/components/reader/EndlessView'
-import { IconButton } from '@/components/ui'
+import { Button, IconButton } from '@/components/ui'
 import { BackIcon, FullscreenIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 import { platform } from '@/platform'
@@ -33,11 +33,16 @@ import type { WindowState, OcrLanguage } from '@shared/types'
 import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 
 /** The three header selects share one look. */
+const EMPTY_PAGES: string[] = []
 const CONTROL =
   'shrink-0 rounded-full bg-white/8 px-3 py-1 text-xs text-txt2 outline-none ring-1 ring-inset ring-transparent transition hover:bg-white/14 focus:ring-accent/60'
 
 export function Reader(): React.ReactNode {
   const { mangaId, chapterId } = useParams<{ mangaId: string; chapterId: string }>()
+  return <ReaderSession key={`${mangaId}/${chapterId}`} mangaId={mangaId} chapterId={chapterId} />
+}
+
+function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: string }): React.ReactNode {
   const id = Number(chapterId)
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -94,11 +99,10 @@ export function Reader(): React.ReactNode {
     ? `absolute inset-x-0 bottom-0 z-30 transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100 ${revealedEdge === 'bottom' ? 'opacity-100' : 'pointer-events-none opacity-0'}`
     : 'shrink-0'
 
-  const { chapter, pages, index, setIndex, isLoading, error } = useChapterPages(id)
+  const initialAnchor = useMemo(() => readAnchor(Number(mangaId), id), [mangaId, id])
+  const { chapter, pages, index, setIndex, isLoading, error, retry } = useChapterPages(id, initialAnchor?.page)
 
-  usePreload(pages, index)
   const [position, setPosition] = useState<ReadingPosition>({ id, index: 0, count: 0 })
-  useEffect(() => { setPosition({ id, index: 0, count: 0 }) }, [id])
   const onPosition = useCallback((next: ReadingPosition) => {
     setPosition((old) => old.id === next.id && old.index === next.index && old.count === next.count ? old : next)
   }, [])
@@ -122,6 +126,8 @@ export function Reader(): React.ReactNode {
     : auto ? { ...settings, mode: 'continuous', fit: 'width' } : settings
 
   const continuous = view.mode === 'continuous'
+  const waitingForFormat = !flow && !overridden && longStrip === null && pages.length > 0
+  usePreload(continuous ? EMPTY_PAGES : pages, index)
   const autoScrollSpeed = continuous && autoPlaying ? view.autoScrollSpeed : 0
   const setAutoScrollSpeed = (speed: number): void => {
     setSettings({ autoScrollSpeed: speed })
@@ -135,10 +141,6 @@ export function Reader(): React.ReactNode {
   const onAnchor = useCallback((chapterId: number, page: number, ratio: number): void => {
     saveAnchor(Number(mangaId), chapterId, page, ratio)
   }, [mangaId])
-  // Capture once per opened chapter. In endless mode the same local-storage
-  // key is updated for subsequent chapters while scrolling; re-reading it on
-  // every render would retrigger restoration and send the user backwards.
-  const initialAnchor = useMemo(() => readAnchor(Number(mangaId), id), [mangaId, id])
   const recognizeVisible = async (): Promise<void> => {
     const bounds = readerArea.current?.getBoundingClientRect()
     if (!bounds) return
@@ -161,11 +163,14 @@ export function Reader(): React.ReactNode {
       setOcrBusy(false)
     }
   }
-  const active = continuous && position.id !== id ? position : {
-    id, index: continuous && position.count ? position.index : index,
-    count: continuous && position.count ? position.count : pages.length,
+  const active = continuous && position.count ? position : {
+    id, index, count: pages.length,
   }
-  useReadingProgress(Number(mangaId), active.id, active.index, active.count, !continuous)
+  const progressReady = !isLoading && !waitingForFormat && !error && (!continuous || position.count > 0)
+  useReadingProgress(Number(mangaId), active.id, active.index, progressReady ? active.count : 0, !continuous)
+  useEffect(() => {
+    if (progressReady && !continuous && pages.length) onAnchor(id, index, 0)
+  }, [progressReady, continuous, pages.length, id, index, onAnchor])
 
   const onComplete = useCallback(async (chapterId: number, count: number): Promise<void> => {
     await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
@@ -201,6 +206,7 @@ export function Reader(): React.ReactNode {
     id,
     chapter,
     pageCount: pages.length,
+    index,
     setIndex,
   })
 
@@ -270,18 +276,22 @@ export function Reader(): React.ReactNode {
 
   // --- Render --------------------------------------------------------------
 
-  if (isLoading) {
+  if (isLoading || waitingForFormat) {
     return <div className="grid h-full place-items-center text-[13px] text-txt3">{t('reader.loading')}</div>
   }
   if (error) {
     return (
-      <div className="grid h-full place-items-center px-8 text-center text-[13px] text-danger">
-        {error.message}
+      <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 px-8 text-center text-[13px] text-danger">
+        <p>{error.message}</p>
+        <div className="flex gap-3"><Button tone="primary" onClick={retry}>{t('gate.retry')}</Button><Button onClick={exitReader}>{t('reader.exit')}</Button></div>
       </div>
     )
   }
   if (pages.length === 0) {
-    return <div className="grid h-full place-items-center text-[13px] text-txt3">{t('reader.noPages')}</div>
+    return <div className="flex h-full flex-col items-center justify-center gap-4 text-[13px] text-txt3">
+      <p>{t('reader.noPages')}</p>
+      <div className="flex gap-3"><Button tone="primary" onClick={retry}>{t('gate.retry')}</Button><Button onClick={exitReader}>{t('reader.exit')}</Button></div>
+    </div>
   }
 
   return (
@@ -290,7 +300,7 @@ export function Reader(): React.ReactNode {
       onMouseMove={updateReveal}
       onMouseLeave={() => setRevealedEdge(null)}
     >
-      <header className={`${topChrome} flex items-center gap-2 bg-black/85 px-3 py-1.5 backdrop-blur`}>
+      <header className={`${topChrome} flex flex-wrap items-center gap-2 bg-black/85 px-3 py-1.5 backdrop-blur`}>
         <IconButton label={t('reader.exit')} onClick={exitReader}>
           <BackIcon />
         </IconButton>
@@ -302,7 +312,7 @@ export function Reader(): React.ReactNode {
           <FullscreenIcon />
         </IconButton>
 
-        <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={chapter?.name}>
+        <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={activeName}>
           {activeName}
         </span>
 
@@ -317,6 +327,7 @@ export function Reader(): React.ReactNode {
         ) : null}
 
         <select
+          aria-label={t(MODE_KEY[view.mode])}
           value={view.mode}
           onChange={(e) => override({ mode: e.target.value as ReadingMode })}
           title={auto ? t('reader.autoLongStrip') : undefined}
@@ -330,6 +341,7 @@ export function Reader(): React.ReactNode {
         </select>
 
         <select
+          aria-label={t(FIT_KEY[view.fit])}
           value={view.fit}
           onChange={(e) => override({ fit: e.target.value as FitMode })}
           title={auto ? t('reader.autoLongStrip') : undefined}
@@ -344,6 +356,7 @@ export function Reader(): React.ReactNode {
 
         {view.fit === 'width' ? (
           <select
+            aria-label={t(MAX_WIDTH_KEY[view.maxWidth])}
             value={view.maxWidth}
             onChange={(e) => override({ maxWidth: e.target.value as MaxWidth })}
             className={CONTROL}
@@ -414,7 +427,7 @@ export function Reader(): React.ReactNode {
             key={id}
             first={{ id, name: chapter?.name ?? '', sourceOrder: siblings.find((s) => s.id === id)?.sourceOrder ?? 0, pages }}
             siblings={siblings}
-            restoredIndex={chapter?.lastPageRead && chapter.lastPageRead < pages.length ? chapter.lastPageRead : index}
+            restoredIndex={index}
             fit={view.fit}
             maxWidth={view.maxWidth}
             zoom={view.zoom}

@@ -29,12 +29,14 @@ export function useChapterNav({
   id,
   chapter,
   pageCount,
+  index,
   setIndex,
 }: {
   mangaId: string | undefined
   id: number
   chapter: ReaderChapter | undefined
   pageCount: number
+  index: number
   setIndex: Dispatch<SetStateAction<number>>
 }): ChapterNav {
   const navigate = useNavigate()
@@ -62,20 +64,14 @@ export function useChapterNav({
   )
 
   const nextPage = useCallback(() => {
-    setIndex((i) => {
-      if (i < pageCount - 1) return i + 1
-      goChapter(nextChapter)
-      return i
-    })
-  }, [pageCount, nextChapter, goChapter, setIndex])
+    if (index < pageCount - 1) setIndex(index + 1)
+    else goChapter(nextChapter)
+  }, [index, pageCount, nextChapter, goChapter, setIndex])
 
   const prevPage = useCallback(() => {
-    setIndex((i) => {
-      if (i > 0) return i - 1
-      goChapter(prevChapter)
-      return i
-    })
-  }, [prevChapter, goChapter, setIndex])
+    if (index > 0) setIndex(index - 1)
+    else goChapter(prevChapter)
+  }, [index, prevChapter, goChapter, setIndex])
 
   return { prevChapter, nextChapter, goChapter, nextPage, prevPage }
 }

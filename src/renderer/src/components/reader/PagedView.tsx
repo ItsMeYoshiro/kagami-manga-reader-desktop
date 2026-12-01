@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type FitMode, type MaxWidth, type ReadingMode } from '@/lib/reader/settings'
 import { pageImageProps } from '@/lib/reader/pageImage'
 import { useZoomOnWheel } from '@/lib/reader/useZoomOnWheel'
@@ -46,6 +46,8 @@ export function PagedView({
   }, [index])
 
   const src = pages[index]
+  const [failure, setFailure] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   if (!src) return null
 
   return (
@@ -58,13 +60,19 @@ export function PagedView({
     >
       <div className={WRAP_CLASS[fit]}>
         <img
-          key={src}
+          key={`${src}:${attempt}`}
+          onError={() => setFailure(src)}
+          onLoad={() => setFailure((current) => current === src ? null : current)}
           src={src}
           alt={t('reader.page', { n: index + 1 })}
           {...pageImageProps(fit, maxWidth, zoom)}
           draggable={false}
         />
       </div>
+
+      {failure === src ? <div role="alert" className="absolute inset-0 z-10 grid place-items-center bg-black/80">
+        <button className="rounded-full border border-line bg-raised px-4 py-2 text-sm text-txt" onClick={() => { setFailure(null); setAttempt((n) => n + 1) }}>{t('reader.image.retry', { n: index + 1 })}</button>
+      </div> : null}
 
       {/* Overlaid click zones: half the screen for each direction. */}
       <button

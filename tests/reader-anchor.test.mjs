@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadUtility } from './helpers.mjs'
 
-const { clampRatio, readAnchor, saveAnchor } = await loadUtility('../src/renderer/src/lib/reader/anchor.ts')
+const { clampRatio, readAnchor, readLatestAnchor, saveAnchor } = await loadUtility('../src/renderer/src/lib/reader/anchor.ts')
 
 function withStorage(run) {
   const previous = globalThis.localStorage
@@ -35,5 +35,14 @@ test('rejects invalid anchor contents and page positions', () => withStorage((st
   store.set('kagami.reader.anchor.11', '{"chapterId":42,"page":-1,"ratio":0.2}')
   assert.equal(readAnchor(11, 42), null)
   store.set('kagami.reader.anchor.11', 'not json')
+  assert.equal(readAnchor(11, 42), null)
+}))
+
+test('latest local chapter is discoverable even on its first page', () => withStorage(() => {
+  saveAnchor(11, 42, 0, 0.4)
+  assert.equal(readLatestAnchor(11)?.chapterId, 42)
+  assert.equal(readLatestAnchor(11)?.page, 0)
+  saveAnchor(11, 43, 0, 0.2)
+  assert.equal(readLatestAnchor(11)?.chapterId, 43)
   assert.equal(readAnchor(11, 42), null)
 }))

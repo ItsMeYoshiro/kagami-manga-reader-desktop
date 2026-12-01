@@ -91,7 +91,7 @@ export async function openSiteBrowser(raw: string, profile: UserAgentProfile): P
   try {
     await window.loadURL(url.toString())
   } catch (cause) {
-    window.close()
+    if (!window.isDestroyed()) window.close()
     throw cause
   }
 }
@@ -113,10 +113,9 @@ export async function openServerVerification(raw: string, serverBaseUrl: string)
   const window = guardedWindow(backend.origin)
   window.setTitle('Kagami — Suwayomi WebView (site URL copied)')
   try {
+    const closed = new Promise<void>((resolve) => { window.once('closed', resolve) })
     await window.loadURL(webViewEntryUrl(backend.origin, url))
-    await new Promise<void>((resolve) => {
-      window.once('closed', resolve)
-    })
+    await closed
   } catch (cause) {
     if (!window.isDestroyed()) window.close()
     throw cause

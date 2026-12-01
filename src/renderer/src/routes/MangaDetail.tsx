@@ -8,6 +8,7 @@ import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
 import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { chapterToResume } from '@/lib/reader/resumeChapter'
+import { readLatestAnchor } from '@/lib/reader/anchor'
 import { SourceMigration } from '@/components/SourceMigration'
 import { MangaCategories } from '@/components/MangaCategories'
 import {
@@ -51,14 +52,14 @@ export function MangaDetail(): React.ReactNode {
 
   // Guard against re-firing: without it, a manga the source keeps returning as
   // uninitialised would loop forever.
-  const hydrateAttempted = useRef(false)
+  const hydrateAttempted = useRef<number | null>(null)
   useEffect(() => {
-    if (!manga || hydrateAttempted.current) return
+    if (!manga || hydrateAttempted.current === mangaId) return
     if (!manga.initialized || manga.chapters.nodes.length === 0) {
-      hydrateAttempted.current = true
+      hydrateAttempted.current = mangaId
       hydrate.mutate()
     }
-  }, [manga, hydrate])
+  }, [manga, hydrate, mangaId])
 
   const toggleLibrary = useMutation({
     mutationFn: (inLibrary: boolean) =>
@@ -90,8 +91,9 @@ export function MangaDetail(): React.ReactNode {
 
   // Prefer an unfinished chapter with saved progress, even if there are older
   // unread chapters. That is where the user actually stopped last time.
-  const resumeChapter = chapterToResume(chapters)
-  const inProgress = !!resumeChapter && !resumeChapter.isRead && resumeChapter.lastPageRead > 0
+  const anchor = readLatestAnchor(mangaId)
+  const resumeChapter = chapterToResume(chapters, anchor?.chapterId)
+  const inProgress = !!resumeChapter && !resumeChapter.isRead && (resumeChapter.lastPageRead > 0 || anchor?.chapterId === resumeChapter.id)
   const startContinuous = (): void => {
     if (resumeChapter) navigate(`/manga/${mangaId}/chapter/${resumeChapter.id}?flow=1`)
   }
@@ -233,7 +235,7 @@ export function MangaDetail(): React.ReactNode {
           ) : null}
         </div>
 
-        {hydrate.isError ? <ErrorNote>{(hydrate.error as Error).message}</ErrorNote> : null}
+        {hydrate.isError ? <><ErrorNote>{(hydrate.error as Error).message}</ErrorNote><Button className="mx-6 mb-3" onClick={() => hydrate.mutate()}>{t('gate.retry')}</Button></> : null}
         {bulkDownload.error ? <ErrorNote>{(bulkDownload.error as Error).message}</ErrorNote> : null}
 
         <ChapterList mangaId={mangaId} chapters={chapters} />

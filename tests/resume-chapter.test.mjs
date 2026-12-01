@@ -22,3 +22,9 @@ test('opens last chapter if everything is completed and handles an empty list', 
   assert.equal(chapterToResume(chapters.map((c) => ({ ...c, isRead: true })))?.id, 3)
   assert.equal(chapterToResume([]), undefined)
 })
+
+test('resumes exact local unread chapter even if backend progress is delayed', () => {
+  assert.equal(chapterToResume(chapters, 3)?.id, 3)
+  assert.equal(chapterToResume(chapters, 999)?.id, 2)
+  assert.equal(chapterToResume(chapters.map(c => c.id === 3 ? {...c, isRead: true} : c), 3)?.id, 2)
+})

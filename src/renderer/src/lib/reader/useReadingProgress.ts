@@ -63,7 +63,9 @@ export function useReadingProgress(
     }
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      if (pending.current) persist(pending.current)
+      const value = pending.current
+      pending.current = null
+      if (value) persist(value)
     }, DEBOUNCE_MS)
 
     return () => {
