@@ -3561,6 +3561,32 @@ export type WebUiUpdateStatus = {
   state: UpdateState;
 };
 
+export type CreateBackupMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type CreateBackupMutation = { createBackup: { url: string } };
+
+export type ValidateBackupQueryVariables = Exact<{
+  backup: Scalars['Upload']['input'];
+}>;
+
+
+export type ValidateBackupQuery = { validateBackup: { missingSources: Array<{ name: string }>, missingTrackers: Array<{ name: string }> } };
+
+export type RestoreBackupMutationVariables = Exact<{
+  backup: Scalars['Upload']['input'];
+}>;
+
+
+export type RestoreBackupMutation = { restoreBackup: { id: string } };
+
+export type RestoreStatusQueryVariables = Exact<{
+  id: Scalars['String']['input'];
+}>;
+
+
+export type RestoreStatusQuery = { restoreStatus: { state: BackupRestoreState, mangaProgress: number, totalManga: number } | null };
+
 export type DownloadStatusQueryVariables = Exact<{ [key: string]: never; }>;
 
 

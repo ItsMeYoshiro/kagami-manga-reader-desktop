@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { setPreferences, usePreferences } from '@/lib/preferences'
 import { SettingsIcon } from '@/components/ui/Icons'
 import { RailMenu } from '@/components/RailMenu'
+import { BackupDialog } from '@/components/BackupDialog'
 import { useT } from '@/lib/i18n'
 
 /**
@@ -14,12 +16,17 @@ import { useT } from '@/lib/i18n'
 export function SettingsMenu(): React.ReactNode {
   const t = useT()
   const prefs = usePreferences()
+  // Outside the flyout, which unmounts as soon as the menu closes.
+  const [backupOpen, setBackupOpen] = useState(false)
 
   return (
+    <>
     <RailMenu icon={<SettingsIcon />} label={t('nav.settings')} panelClass="w-72">
-      {/* Ticking a checkbox should leave the menu open, so `close` goes unused
-          here -- you may well want to change a second thing. */}
-      {() => (
+      {/* Ticking a checkbox should leave the menu open, so only the item that
+          opens a dialog uses `close` -- you may well want to change a second
+          thing. */}
+      {(close) => (
+        <>
         <button
           role="menuitemcheckbox"
           aria-checked={prefs.checkForUpdates}
@@ -43,7 +50,21 @@ export function SettingsMenu(): React.ReactNode {
             </span>
           </span>
         </button>
+        <button
+          role="menuitem"
+          onClick={() => {
+            close()
+            setBackupOpen(true)
+          }}
+          className="flex w-full flex-col items-start rounded-card px-3 py-2.5 text-start transition hover:bg-raised2"
+        >
+          <span className="text-[13px] text-txt">{t('backup.menu')}</span>
+          <span className="mt-0.5 text-[11px] leading-relaxed text-txt3">{t('backup.menuHint')}</span>
+        </button>
+        </>
       )}
     </RailMenu>
+    <BackupDialog open={backupOpen} onClose={() => setBackupOpen(false)} />
+    </>
   )
 }
