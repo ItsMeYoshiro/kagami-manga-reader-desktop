@@ -7,6 +7,7 @@ import { useZoomOnWheel } from '@/lib/reader/useZoomOnWheel'
 import type { FitMode, MaxWidth } from '@/lib/reader/settings'
 import { useT } from '@/lib/i18n'
 import type { ReadingAnchor } from '@/lib/reader/anchor'
+import { useStableImageScroll } from '@/lib/reader/useStableImageScroll'
 
 type Sibling = { id: number; name: string; sourceOrder: number }
 type Segment = Sibling & { pages: string[] }
@@ -128,6 +129,7 @@ export function EndlessView({
   const [segments, setSegments] = useState<Segment[]>(() => [first])
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState('')
+  useStableImageScroll(rootRef, segments)
   useZoomOnWheel(rootRef, zoom, onZoom)
 
   useEffect(() => {
@@ -215,22 +217,22 @@ export function EndlessView({
   // Restore the exact location inside a long page when we have a local anchor;
   // the backend's chapter-page number is the cross-device fallback.
   useEffect(() => {
+    // Restoration is an initialization step, not a reaction to progress
+    // updates: re-running this while images load or the user scrolls would
+    // jump back to a previously saved chapter/page.
+    if (restoredRef.current) return
     const index = restoredAnchor && restoredAnchor.page < first.pages.length
       ? restoredAnchor.page : restoredIndex
     const ratio = restoredAnchor && restoredAnchor.page === index ? restoredAnchor.ratio : 0
     const page = rootRef.current?.querySelector<HTMLElement>(
       `[data-chapter="${first.id}"][data-index="${index}"]`,
     )
-    const restore = (): void => {
-      const root = rootRef.current
-      if (!root || !page) return
-      const pageBox = page.getBoundingClientRect()
-      const rootBox = root.getBoundingClientRect()
-      root.scrollTop += pageBox.top - rootBox.top + (ratio * pageBox.height)
-    }
-    restore()
-    const timer = setTimeout(() => { restore(); restoredRef.current = true }, 300)
-    return () => clearTimeout(timer)
+    const root = rootRef.current
+    if (!root || !page) return
+    const pageBox = page.getBoundingClientRect()
+    const rootBox = root.getBoundingClientRect()
+    root.scrollTop += pageBox.top - rootBox.top + (ratio * pageBox.height)
+    restoredRef.current = true
   }, [first.id, first.pages.length, restoredIndex, restoredAnchor?.page, restoredAnchor?.ratio])
 
   const onScroll = (): void => {

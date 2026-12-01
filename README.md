@@ -115,6 +115,12 @@ lets you continue from saved progress. The **Endless scroll** reading mode is
 also available from the reader's mode selector. These progress markers are
 not automatic offline downloads; use the download button for that.
 
+As of v0.1.7, the long-strip reader **restores the initial scroll anchor only
+once**. Subsequent progress writes (including moving into the next chapter)
+cannot pull the reader back to an earlier page. Lazy images are observed for
+height changes, with scroll offset compensation when an already passed image
+expands or shrinks. This prevents artwork from jumping during background loads.
+
 When Kagami is **maximized**, reader controls automatically fade away so
 chapter pages fill the window. Move the pointer near the top edge to show
 the toolbar or the bottom edge to show chapter navigation. Press **F11** (or

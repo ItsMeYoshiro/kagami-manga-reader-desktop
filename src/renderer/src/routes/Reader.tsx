@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
@@ -135,6 +135,10 @@ export function Reader(): React.ReactNode {
   const onAnchor = useCallback((chapterId: number, page: number, ratio: number): void => {
     saveAnchor(Number(mangaId), chapterId, page, ratio)
   }, [mangaId])
+  // Capture once per opened chapter. In endless mode the same local-storage
+  // key is updated for subsequent chapters while scrolling; re-reading it on
+  // every render would retrigger restoration and send the user backwards.
+  const initialAnchor = useMemo(() => readAnchor(Number(mangaId), id), [mangaId, id])
   const recognizeVisible = async (): Promise<void> => {
     const bounds = readerArea.current?.getBoundingClientRect()
     if (!bounds) return
@@ -410,7 +414,7 @@ export function Reader(): React.ReactNode {
             key={id}
             first={{ id, name: chapter?.name ?? '', sourceOrder: siblings.find((s) => s.id === id)?.sourceOrder ?? 0, pages }}
             siblings={siblings}
-            restoredIndex={index}
+            restoredIndex={chapter?.lastPageRead && chapter.lastPageRead < pages.length ? chapter.lastPageRead : index}
             fit={view.fit}
             maxWidth={view.maxWidth}
             zoom={view.zoom}
@@ -418,7 +422,7 @@ export function Reader(): React.ReactNode {
             onPosition={onPosition}
             onComplete={onComplete}
             onAnchor={onAnchor}
-            restoredAnchor={readAnchor(Number(mangaId), id)}
+            restoredAnchor={initialAnchor}
             autoScrollSpeed={autoScrollSpeed}
           />
         )}
