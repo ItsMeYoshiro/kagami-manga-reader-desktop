@@ -94,12 +94,19 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
+/* In the base layer, where resets belong. Outside any layer this rule beat
+   every utility (unlayered styles win over layered ones whatever their
+   specificity), so a text size, weight or colour class put on a button or
+   input itself never applied: primary buttons drew light text on the light
+   accent instead of their dark ink. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 button:not(:disabled) {
