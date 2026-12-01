@@ -45,7 +45,7 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
   return (
     <button
       onClick={() => navigate(`/manga/${m.id}`)}
-      className="group block w-full text-left"
+      className="group block w-full text-start"
       title={m.title}
     >
       <div className="relative aspect-2/3 overflow-hidden rounded-card bg-raised ring-1 ring-white/8 transition duration-200 group-hover:-translate-y-0.5 group-hover:ring-accent group-focus-visible:ring-accent">
@@ -70,7 +70,7 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
              The track shows even at 0%, because it is what gives the fill a
              scale to mean anything against. */
           <div
-            className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-black/60"
+            className="pointer-events-none absolute inset-y-0 start-0 w-1 bg-black/60"
             title={t('grid.progress', { read, total })}
           >
             <div
@@ -80,7 +80,7 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
           </div>
         ) : null}
 
-        <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
+        <div className="absolute top-2 end-2 flex flex-col items-end gap-1">
           {unread > 0 ? (
             <span className="tnum rounded-full bg-accent px-1.5 py-px text-[11px] leading-4 font-semibold text-accent-ink">
               {unread}

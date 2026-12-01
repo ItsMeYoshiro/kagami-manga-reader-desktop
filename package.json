@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "validate-gql": "node scripts-validate.mjs",
     "check-i18n": "node scripts-i18n.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
     "check": "npm run typecheck && npm run validate-gql && npm run check-i18n"
   },
   "dependencies": {

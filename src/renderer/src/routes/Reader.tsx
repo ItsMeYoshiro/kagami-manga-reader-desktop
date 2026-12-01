@@ -206,7 +206,7 @@ export function Reader(): React.ReactNode {
           </button>
         )}
 
-        <span className="tnum w-20 shrink-0 text-right text-xs text-txt2">
+        <span className="tnum w-20 shrink-0 text-end text-xs text-txt2">
           {index + 1} / {pages.length}
         </span>
 

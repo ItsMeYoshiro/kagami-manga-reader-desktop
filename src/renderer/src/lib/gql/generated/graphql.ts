@@ -3621,6 +3621,13 @@ export type AddExtensionStoreMutationVariables = Exact<{
 
 export type AddExtensionStoreMutation = { addExtensionStore: { extensionStore: { name: string, indexUrl: string, badgeLabel: string } } | null };
 
+export type RemoveExtensionStoreMutationVariables = Exact<{
+  indexUrl: Scalars['String']['input'];
+}>;
+
+
+export type RemoveExtensionStoreMutation = { removeExtensionStore: { extensionStore: { indexUrl: string } | null } | null };
+
 export type ExtensionsQueryVariables = Exact<{ [key: string]: never; }>;
 
 

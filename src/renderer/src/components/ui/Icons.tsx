@@ -76,8 +76,10 @@ export function SettingsIcon({ className }: Props): React.ReactNode {
 }
 
 export function BackIcon({ className }: Props): React.ReactNode {
+  // "Back" points towards where the reading started: left in a left-to-right
+  // interface, right in a right-to-left one.
   return (
-    <svg {...base} className={className} width="20" height="20" aria-hidden="true">
+    <svg {...base} className={`rtl:-scale-x-100 ${className ?? ''}`} width="20" height="20" aria-hidden="true">
       <path d="M15 5l-7 7 7 7" />
     </svg>
   )

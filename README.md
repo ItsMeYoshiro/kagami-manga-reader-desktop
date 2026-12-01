@@ -72,6 +72,7 @@ The server starts with no sources, but the app handles that: it registers the
 ```bash
 npm run dev        # Vite + Electron with hot reload
 npm run check      # types + GraphQL documents + dictionaries
+npm run test:unit  # logic that needs no server (node --test)
 npm run codegen    # regenerate GraphQL types (needs the server up)
 npm run dist       # build dist/Kagami-<version>-x64.exe
 ```
