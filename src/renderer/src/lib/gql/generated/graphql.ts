@@ -3590,7 +3590,7 @@ export type RestoreStatusQuery = { restoreStatus: { state: BackupRestoreState, m
 export type CategoriesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type CategoriesQuery = { categories: { nodes: Array<{ id: number, name: string, order: number, default: boolean }> } };
+export type CategoriesQuery = { categories: { nodes: Array<{ id: number, name: string, order: number, default: boolean, mangas: { totalCount: number } }> } };
 
 export type CreateCategoryMutationVariables = Exact<{
   name: Scalars['String']['input'];

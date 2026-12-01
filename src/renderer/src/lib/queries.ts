@@ -26,13 +26,24 @@ export function useLibrary(): UseQueryResult<LibraryQuery> {
 /**
  * The user's categories in their own order, without the built-in default
  * bucket (see the note on CATEGORIES_QUERY).
+ *
+ * Also hidden while empty: an ordinary category bearing the built-in one's
+ * name. Suwayomi's backups carry the built-in "Default", and the first
+ * restore recreates it as a normal category, which would then sit on every
+ * title as a chip nobody made. It is hidden, not deleted -- someone may have
+ * named a category that on purpose -- and shows up once it holds a title.
  */
 export function useCategories(): UseQueryResult<CategoriesQuery['categories']['nodes']> {
   return useQuery({
     queryKey: ['categories'],
     queryFn: () => request<CategoriesQuery>(CATEGORIES_QUERY),
-    select: (data) =>
-      data.categories.nodes.filter((c) => !c.default).sort((a, b) => a.order - b.order),
+    select: (data) => {
+      const builtIn = data.categories.nodes.find((c) => c.default)?.name
+      return data.categories.nodes
+        .filter((c) => !c.default)
+        .filter((c) => !(c.name === builtIn && c.mangas.totalCount === 0))
+        .sort((a, b) => a.order - b.order)
+    },
   })
 }
 

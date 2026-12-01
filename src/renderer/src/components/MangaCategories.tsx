@@ -37,6 +37,8 @@ export function MangaCategories({
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
     void qc.invalidateQueries({ queryKey: ['library'] })
+    // Counts per category decide which ones are shown (see useCategories).
+    void qc.invalidateQueries({ queryKey: ['categories'] })
   }
 
   const toggle = useMutation({

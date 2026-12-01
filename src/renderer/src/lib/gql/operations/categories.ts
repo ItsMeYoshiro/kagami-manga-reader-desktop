@@ -13,6 +13,9 @@ export const CATEGORIES_QUERY = gql`
         name
         order
         default
+        mangas {
+          totalCount
+        }
       }
     }
   }
