@@ -79,7 +79,11 @@ export async function openSiteBrowser(raw: string, profile: UserAgentProfile): P
   }
 }
 
-/** Backend-owned WebView: unlike the independent browser, Suwayomi manages this session. */
+/**
+ * The page at /api/v1/webview controls the KCEF instance owned by Suwayomi.
+ * Awaiting its *window closing* (not just the HTML load) lets the renderer
+ * retry the extension only after the human verification actually finishes.
+ */
 export async function openServerVerification(raw: string, serverBaseUrl: string): Promise<void> {
   const url = verifiedSiteUrl(raw)
   const backend = new URL(serverBaseUrl)
@@ -93,8 +97,11 @@ export async function openServerVerification(raw: string, serverBaseUrl: string)
   window.setTitle('Kagami — Suwayomi WebView (site URL copied)')
   try {
     await window.loadURL(new URL('/api/v1/webview', backend).toString())
+    await new Promise<void>((resolve) => {
+      window.once('closed', resolve)
+    })
   } catch (cause) {
-    window.close()
+    if (!window.isDestroyed()) window.close()
     throw cause
   }
 }

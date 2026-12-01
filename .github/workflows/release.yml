@@ -94,12 +94,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="preview-${GITHUB_SHA:0:12}"
+          milestone="$(git log -1 --format=%s)"
           gh release view "$tag" >/dev/null 2>&1 ||
             gh release create "$tag" \
               --target "$GITHUB_SHA" \
               --prerelease --latest=false \
-              --title "Kagami Arabic preview ${GITHUB_SHA:0:7}" \
-              --notes "Test build of Arabic RTL, endless reading and manual site verification. The Windows installer is unsigned. Validate source sites and reading progress before relying on it."
+              --title "Kagami preview ${GITHUB_SHA:0:7}" \
+              --notes "Milestone: ${milestone}. Test build: verify features with your own sources. The Windows installer is unsigned and may trigger a SmartScreen warning."
           gh release upload "$tag" dist/Kagami-*-x64.exe --clobber
 
       - name: Attach to the stable release

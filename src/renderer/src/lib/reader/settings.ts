@@ -12,6 +12,8 @@ export interface ReaderSettings {
   maxWidth: MaxWidth
   /** Multiplies whatever the fit mode arrived at. 1 is the fitted size. */
   zoom: number
+  /** Pixels per second. Zero pauses automatic vertical scrolling. */
+  autoScrollSpeed: number
 }
 
 /**
@@ -22,6 +24,11 @@ export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 4
 /** One wheel notch. Multiplicative, so each step feels the same at any zoom. */
 export const ZOOM_STEP = 1.1
+export const AUTO_SCROLL_SPEEDS = [0, 30, 60, 100, 150] as const
+
+export function normalizeAutoScrollSpeed(speed: number): number {
+  return AUTO_SCROLL_SPEEDS.includes(speed as (typeof AUTO_SCROLL_SPEEDS)[number]) ? speed : 0
+}
 
 export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
@@ -69,7 +76,7 @@ export function maxWidthCss(mw: MaxWidth): string | undefined {
 }
 
 // Manga reads right to left; that is the default that surprises the fewest people.
-const DEFAULTS: ReaderSettings = { mode: 'paged-rtl', fit: 'height', maxWidth: 'natural', zoom: 1 }
+const DEFAULTS: ReaderSettings = { mode: 'paged-rtl', fit: 'height', maxWidth: 'natural', zoom: 1, autoScrollSpeed: 0 }
 const KEY = 'kagami.reader.settings'
 
 function load(): ReaderSettings {
@@ -92,6 +99,7 @@ function load(): ReaderSettings {
         typeof parsed.zoom === 'number' && Number.isFinite(parsed.zoom)
           ? clampZoom(parsed.zoom)
           : DEFAULTS.zoom,
+      autoScrollSpeed: normalizeAutoScrollSpeed(parsed.autoScrollSpeed ?? 0),
     }
   } catch {
     // localStorage may be unavailable (private mode, OS policy).

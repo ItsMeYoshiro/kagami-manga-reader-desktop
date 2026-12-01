@@ -25,12 +25,13 @@ function rememberProfile(url: string, profile: UserAgentProfile): void {
   } catch { /* The current session still works without persistence. */ }
 }
 
-export function SiteVerification({ url, onRetry }: { url?: string | null; onRetry?: () => void }): React.ReactNode {
+export function SiteVerification({ url, onRetry }: { url?: string | null; onRetry?: () => void | Promise<unknown> }): React.ReactNode {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [address, setAddress] = useState(url ?? '')
   const [profile, setProfile] = useState<UserAgentProfile>(() => profileFor(url ?? ''))
   const [busy, setBusy] = useState(false)
+  const [awaitingClose, setAwaitingClose] = useState(false)
   const [error, setError] = useState('')
 
   const checkUrl = (): string => {
@@ -47,11 +48,20 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
     try {
       const site = checkUrl()
       rememberProfile(site, profile)
-      if (mode === 'server') await platform.openServerWebView(site)
-      else await platform.openSiteBrowser(site, profile)
+      if (mode === 'server') {
+        setAwaitingClose(true)
+        await platform.openServerWebView(site)
+        // An independent Chromium window has a separate cookie jar. Only
+        // Suwayomi's own KCEF view can carry its verification to extensions.
+        if (onRetry) await onRetry()
+        setOpen(false)
+      } else {
+        await platform.openSiteBrowser(site, profile)
+      }
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
+      setAwaitingClose(false)
       setBusy(false)
     }
   }
@@ -104,11 +114,13 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
               <option value="mobile">{t('site.profile.mobile')}</option>
             </select>
             <p className="mb-3 text-xs leading-relaxed text-txt3">{t('site.profileHint')}</p>
+            <p className="mb-3 rounded-lg border border-line bg-bg p-3 text-xs leading-relaxed text-txt2">{t('site.sessionHowto')}</p>
             <div className="flex flex-wrap gap-2">
               <button disabled={busy} onClick={() => void run('server')} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50">{t('site.openServer')}</button>
               <button disabled={busy} onClick={() => void run('browser')} className="rounded-lg border border-line px-3 py-2 text-xs text-txt disabled:opacity-50">{t('site.openBrowser')}</button>
               {onRetry ? <button disabled={busy} onClick={() => { onRetry(); setOpen(false) }} className="rounded-lg border border-line px-3 py-2 text-xs text-txt">{t('site.retry')}</button> : null}
             </div>
+            {awaitingClose ? <p role="status" className="mt-3 text-xs text-accent">{t('site.waitingForClose')}</p> : null}
             <p className="mt-3 text-xs leading-relaxed text-txt3">{t('site.sessionNote')}</p>
             <ProtectionServiceSettings />
             {error ? <p role="alert" className="mt-2 text-xs text-danger">{error}</p> : null}

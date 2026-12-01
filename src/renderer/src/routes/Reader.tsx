@@ -11,6 +11,7 @@ import { useLongStrip } from '@/lib/reader/useLongStrip'
 import {
   FIT_KEY,
   FITS,
+  AUTO_SCROLL_SPEEDS,
   MAX_WIDTHS,
   MAX_WIDTH_KEY,
   MODES,
@@ -29,6 +30,7 @@ import { BackIcon, FullscreenIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 import { platform } from '@/platform'
 import type { WindowState } from '@shared/types'
+import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 
 /** The three header selects share one look. */
 const CONTROL =
@@ -42,6 +44,7 @@ export function Reader(): React.ReactNode {
   const [params, setParams] = useSearchParams()
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
+  const [autoPlaying, setAutoPlaying] = useState(false)
   const [windowState, setWindowState] = useState<WindowState>({ maximized: false, fullScreen: false })
   const [revealedEdge, setRevealedEdge] = useState<'top' | 'bottom' | null>(null)
 
@@ -113,6 +116,19 @@ export function Reader(): React.ReactNode {
     : auto ? { ...settings, mode: 'continuous', fit: 'width' } : settings
 
   const continuous = view.mode === 'continuous'
+  const autoScrollSpeed = continuous && autoPlaying ? view.autoScrollSpeed : 0
+  const setAutoScrollSpeed = (speed: number): void => {
+    setSettings({ autoScrollSpeed: speed })
+    setAutoPlaying(speed > 0)
+  }
+  const toggleAutoScroll = useCallback(() => {
+    if (view.mode !== 'continuous') return
+    if (!view.autoScrollSpeed) setSettings({ autoScrollSpeed: 60 })
+    setAutoPlaying((active) => !active)
+  }, [view.mode, view.autoScrollSpeed, setSettings])
+  const onAnchor = useCallback((chapterId: number, page: number, ratio: number): void => {
+    saveAnchor(Number(mangaId), chapterId, page, ratio)
+  }, [mangaId])
   const active = continuous && position.id !== id ? position : {
     id, index: continuous && position.count ? position.index : index,
     count: continuous && position.count ? position.count : pages.length,
@@ -179,6 +195,10 @@ export function Reader(): React.ReactNode {
       }
 
       const rtl = view.mode === 'paged-rtl'
+      if (e.key.toLowerCase() === 'a' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        toggleAutoScroll()
+        return
+      }
       switch (e.key) {
         case 'ArrowRight':
           if (isPaged(view.mode)) {
@@ -214,7 +234,7 @@ export function Reader(): React.ReactNode {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view.mode, nextPage, prevPage, exitReader, windowState.fullScreen, setFullScreen, setZoom])
+  }, [view.mode, nextPage, prevPage, exitReader, windowState.fullScreen, setFullScreen, setZoom, toggleAutoScroll])
 
   // --- Render --------------------------------------------------------------
 
@@ -294,6 +314,22 @@ export function Reader(): React.ReactNode {
           </select>
         ) : null}
 
+        {continuous ? (
+          <select
+            value={autoScrollSpeed}
+            onChange={(e) => setAutoScrollSpeed(Number(e.target.value))}
+            title={t('reader.scroll.hint')}
+            aria-label={t('reader.scroll.hint')}
+            className={CONTROL}
+          >
+            {AUTO_SCROLL_SPEEDS.map((speed) => (
+              <option key={speed} value={speed}>
+                {speed === 0 ? t('reader.scroll.off') : t('reader.scroll.speed', { n: speed })}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
         {/* Only once it is off 100%: a control that always reads "100%" is
             noise, and its absence is the answer to "why is the page huge". */}
         {view.zoom === 1 ? null : (
@@ -343,6 +379,9 @@ export function Reader(): React.ReactNode {
             onZoom={setZoom}
             onPosition={onPosition}
             onComplete={onComplete}
+            onAnchor={onAnchor}
+            restoredAnchor={readAnchor(Number(mangaId), id)}
+            autoScrollSpeed={autoScrollSpeed}
           />
         )}
       </div>
