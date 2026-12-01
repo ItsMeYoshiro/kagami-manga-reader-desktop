@@ -65,7 +65,13 @@ export const ptBR = {
   'browse.noSources.title': 'Nenhuma fonte instalada',
   'browse.noSources.body':
     'As fontes vêm das extensões. Instale uma para começar a procurar títulos.',
-  'browse.noSources.action': 'Ver extensões',
+  'browse.noSources.action': 'Ver extensões',
+  'browse.bySource': 'Por fonte',
+  'browse.together': 'Juntos',
+  'browse.together.more_one': '+{n} outra fonte',
+  'browse.together.more_other': '+{n} outras fontes',
+  'browse.together.empty': 'Nenhum resultado ainda',
+  'browse.together.emptyBody': 'Nenhuma fonte deste idioma respondeu com títulos.',
 
   // --- one source's row --------------------------------------------------
   'source.searching': 'buscando…',

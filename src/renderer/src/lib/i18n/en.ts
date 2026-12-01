@@ -65,7 +65,13 @@ export const en: Dictionary = {
   'browse.noSources.title': 'No sources installed',
   'browse.noSources.body':
     'Sources come from extensions. Install one to start looking for titles.',
-  'browse.noSources.action': 'View extensions',
+  'browse.noSources.action': 'View extensions',
+  'browse.bySource': 'By source',
+  'browse.together': 'Together',
+  'browse.together.more_one': '+{n} other source',
+  'browse.together.more_other': '+{n} other sources',
+  'browse.together.empty': 'No results yet',
+  'browse.together.emptyBody': 'No source in this language answered with titles.',
 
   // --- one source's row ----------------------------------------------------
   'source.searching': 'searching…',

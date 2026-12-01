@@ -7,7 +7,9 @@ import { limitSearch } from '@/lib/concurrency'
 import { compareText, languageName } from '@/lib/intl'
 import { useLanguage } from '@/lib/i18n'
 import { SourceRow, PER_SOURCE } from '@/components/SourceRow'
-import { Button, EmptyState, ScreenTitle, SearchField, Select, TopBar } from '@/components/ui'
+import { CoverCard } from '@/components/MangaGrid'
+import { groupSourceHits } from '@/lib/sources/unified'
+import { Button, EmptyState, FilterChip, ScreenTitle, SearchField, Select, TopBar } from '@/components/ui'
 import type { MangaCard } from '@/components/MangaGrid'
 import type { SearchSourceMutation } from '@/lib/gql/generated/graphql'
 import {
@@ -38,9 +40,12 @@ export function Browse(): React.ReactNode {
   // back must not throw away what the user searched for.
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const { t, language } = useLanguage()
+  const { t, tp, language } = useLanguage()
   const query = params.get('q') ?? ''
   const languageParam = params.get('lang') ?? ''
+  // One card per title, with every source that has it, instead of one row
+  // per source. Kept in the URL with the rest, for the same reason.
+  const together = params.get('view') === 'together'
   const [term, setTerm] = useState(query)
 
   useEffect(() => {
@@ -70,11 +75,14 @@ export function Browse(): React.ReactNode {
   const known = languages.some((l) => l.code === wanted)
   const activeLanguage = (known ? wanted : '') || languages[0]?.code || ''
 
-  const changeLanguage = (code: string): void => {
-    const next: Record<string, string> = { lang: code }
-    if (query) next.q = query
+  const go = (patch: { lang?: string; q?: string; together?: boolean }): void => {
+    const next: Record<string, string> = { lang: patch.lang ?? activeLanguage }
+    const q = patch.q ?? query
+    if (q) next.q = q
+    if (patch.together ?? together) next.view = 'together'
     setParams(next, { replace: true })
   }
+  const changeLanguage = (code: string): void => go({ lang: code })
 
   useEffect(() => {
     if (!activeLanguage) return
@@ -116,6 +124,21 @@ export function Browse(): React.ReactNode {
   const searching = results.some((r) => r.isFetching)
   const withResults = results.filter((r) => (r.data?.fetchSourceManga?.mangas.length ?? 0) > 0)
 
+  // Only titles that read the same once accents, punctuation and Arabic
+  // letter variants are set aside are grouped; anything else stays apart,
+  // because two editions under one card would be worse than two cards.
+  const groups = together
+    ? groupSourceHits(
+        sourcesInLanguage.flatMap((source, i) =>
+          (results[i]?.data?.fetchSourceManga?.mangas ?? []).slice(0, PER_SOURCE).map((manga) => ({
+            sourceId: source.id,
+            sourceName: source.displayName,
+            manga: manga as MangaCard,
+          })),
+        ),
+      )
+    : []
+
   return (
     <div className="flex h-full flex-col">
       <TopBar>
@@ -137,10 +160,7 @@ export function Browse(): React.ReactNode {
           className="flex flex-1 gap-2"
           onSubmit={(e) => {
             e.preventDefault()
-            const v = term.trim()
-            const next: Record<string, string> = { lang: activeLanguage }
-            if (v) next.q = v
-            setParams(next, { replace: true })
+            go({ q: term.trim() })
           }}
         >
           <SearchField
@@ -153,6 +173,15 @@ export function Browse(): React.ReactNode {
             {t('browse.search')}
           </Button>
         </form>
+
+        <div className="flex shrink-0 gap-1">
+          <FilterChip active={!together} onClick={() => go({ together: false })}>
+            {t('browse.bySource')}
+          </FilterChip>
+          <FilterChip active={together} onClick={() => go({ together: true })}>
+            {t('browse.together')}
+          </FilterChip>
+        </div>
 
         <span className="tnum shrink-0 text-xs text-txt3">
           {searching
@@ -180,6 +209,43 @@ export function Browse(): React.ReactNode {
               </Button>
             }
           />
+        ) : together ? (
+          groups.length === 0 ? (
+            searching ? null : (
+              <EmptyState title={t('browse.together.empty')} body={t('browse.together.emptyBody')} />
+            )
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-6 p-6">
+              {groups.map((group) => (
+                <div key={group.key} className="min-w-0">
+                  <CoverCard manga={group.hits[0].manga} />
+                  <p className="mt-1 truncate text-[11px] text-txt3" title={group.hits[0].sourceName}>
+                    {group.hits[0].sourceName}
+                  </p>
+                  {group.hits.length > 1 ? (
+                    <details className="mt-0.5 text-[11px]">
+                      <summary className="cursor-pointer text-accent select-none">
+                        {tp('browse.together.more', group.hits.length - 1)}
+                      </summary>
+                      <ul className="mt-1 space-y-0.5">
+                        {group.hits.slice(1).map((hit) => (
+                          <li key={`${hit.sourceId}-${hit.manga.id}`}>
+                            <button
+                              onClick={() => navigate(`/manga/${hit.manga.id}`)}
+                              className="block w-full truncate text-start text-txt2 hover:text-accent"
+                              title={`${hit.sourceName} · ${hit.manga.title}`}
+                            >
+                              {hit.sourceName}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )
         ) : (
           sourcesInLanguage.map((s, i) => {
             const r = results[i]
