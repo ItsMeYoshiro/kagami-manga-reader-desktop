@@ -1,4 +1,4 @@
-import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState, LocalSolverProbe } from '@shared/types'
+import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState, LocalSolverProbe, OcrRegion, OcrLanguage } from '@shared/types'
 
 /**
  * The platform boundary.
@@ -16,6 +16,7 @@ export interface Platform {
   openSiteBrowser(url: string, profile: UserAgentProfile): Promise<void>
   openServerWebView(url: string): Promise<void>
   probeSolver(url: string): Promise<LocalSolverProbe>
+  ocrReader(region: OcrRegion, language: OcrLanguage): Promise<string>
   getWindowState(): Promise<WindowState>
   setFullScreen(enabled: boolean): Promise<WindowState>
   onWindowStateChanged(cb: (state: WindowState) => void): () => void
@@ -31,6 +32,7 @@ const electron: Platform = {
   openSiteBrowser: (url, profile) => window.kagami.site.openBrowser(url, profile),
   openServerWebView: (url) => window.kagami.site.openServerWebView(url),
   probeSolver: (url) => window.kagami.site.probeSolver(url),
+  ocrReader: (region, language) => window.kagami.reader.ocr(region, language),
   getWindowState: () => window.kagami.window.getState(),
   setFullScreen: (enabled) => window.kagami.window.setFullScreen(enabled),
   onWindowStateChanged: (cb) => window.kagami.window.onStateChanged(cb),
@@ -51,6 +53,7 @@ const browser: Platform = {
   openSiteBrowser: async (url) => { window.open(url, '_blank', 'noopener') },
   openServerWebView: async () => { throw new Error('Suwayomi WebView is available only in the desktop app.') },
   probeSolver: async () => ({ reachable: false }),
+  ocrReader: async () => { throw new Error('On-device OCR is only available in the desktop app.') },
   getWindowState: async () => ({ maximized: false, fullScreen: !!document.fullscreenElement }),
   setFullScreen: async (enabled) => {
     if (enabled && !document.fullscreenElement) await document.documentElement.requestFullscreen()

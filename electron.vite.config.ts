@@ -6,6 +6,9 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
+    // CI embeds the exact commit in the packaged main process. A preview can
+    // therefore identify itself even when all installers share version 0.1.5.
+    define: { __KAGAMI_BUILD_SHA__: JSON.stringify(process.env.GITHUB_SHA ?? '') },
     build: {
       rollupOptions: { input: { index: resolve('src/main/index.ts') } },
     },

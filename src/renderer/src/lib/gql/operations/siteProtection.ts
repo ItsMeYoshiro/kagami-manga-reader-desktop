@@ -6,17 +6,26 @@ export const SITE_PROTECTION_QUERY = gql`
     settings {
       flareSolverrEnabled
       flareSolverrUrl
+      flareSolverrAsResponseFallback
+      flareSolverrSessionTtl
       kcefEnabled
     }
   }
 `
 
 export const SET_SITE_PROTECTION_MUTATION = gql`
-  mutation SetSiteProtection($enabled: Boolean!, $url: String!) {
-    setSettings(input: { settings: { flareSolverrEnabled: $enabled, flareSolverrUrl: $url } }) {
+  mutation SetSiteProtection($enabled: Boolean!, $url: String!, $fallback: Boolean!, $sessionTtl: Int!) {
+    setSettings(input: { settings: {
+      flareSolverrEnabled: $enabled
+      flareSolverrUrl: $url
+      flareSolverrAsResponseFallback: $fallback
+      flareSolverrSessionTtl: $sessionTtl
+    } }) {
       settings {
         flareSolverrEnabled
         flareSolverrUrl
+        flareSolverrAsResponseFallback
+        flareSolverrSessionTtl
       }
     }
   }

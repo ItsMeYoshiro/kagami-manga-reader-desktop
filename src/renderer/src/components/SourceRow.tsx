@@ -67,7 +67,7 @@ export function SourceRow({
 
         <div className="flex-1" />
 
-        {error ? <SiteVerification url={homeUrl} onRetry={onRetry} /> : null}
+        {error ? <SiteVerification url={homeUrl} onRetry={onRetry} cause={error} /> : null}
 
         {items.length > 0 ? (
           <button

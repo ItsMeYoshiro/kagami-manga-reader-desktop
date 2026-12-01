@@ -6,7 +6,13 @@ import { useT } from '@/lib/i18n'
 import { errorMessage } from '@/lib/format'
 import { platform } from '@/platform'
 
-type Settings = { settings: { flareSolverrEnabled: boolean | null; flareSolverrUrl: string | null; kcefEnabled: boolean | null } }
+type Settings = { settings: {
+  flareSolverrEnabled: boolean | null
+  flareSolverrUrl: string | null
+  flareSolverrAsResponseFallback: boolean | null
+  flareSolverrSessionTtl: number | null
+  kcefEnabled: boolean | null
+} }
 const DEFAULT_URL = 'http://127.0.0.1:8191'
 
 /** Optional service the user runs themselves; never starts a solver or sends traffic implicitly. */
@@ -15,6 +21,8 @@ export function ProtectionServiceSettings(): React.ReactNode {
   const qc = useQueryClient()
   const [enabled, setEnabled] = useState(false)
   const [url, setUrl] = useState(DEFAULT_URL)
+  const [fallback, setFallback] = useState(false)
+  const [sessionTtl, setSessionTtl] = useState(15)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -28,7 +36,23 @@ export function ProtectionServiceSettings(): React.ReactNode {
     if (!settings.data) return
     setEnabled(settings.data.settings.flareSolverrEnabled ?? false)
     setUrl(settings.data.settings.flareSolverrUrl || DEFAULT_URL)
+    setFallback(settings.data.settings.flareSolverrAsResponseFallback ?? false)
+    setSessionTtl(settings.data.settings.flareSolverrSessionTtl ?? 15)
   }, [settings.data])
+
+  // Check the real local service once when opening the dialog. A checked box
+  // in Suwayomi is not evidence that FlareSolverr/Byparr is running.
+  useEffect(() => {
+    const config = settings.data?.settings
+    if (!config?.flareSolverrEnabled || !config.flareSolverrUrl) return
+    let active = true
+    void platform.probeSolver(config.flareSolverrUrl).then((result) => {
+      if (active) setReachable(result.reachable)
+    }).catch(() => {
+      if (active) setReachable(false)
+    })
+    return () => { active = false }
+  }, [settings.data?.settings.flareSolverrEnabled, settings.data?.settings.flareSolverrUrl])
 
   const update = useMutation({
     mutationFn: async () => {
@@ -37,7 +61,10 @@ export function ProtectionServiceSettings(): React.ReactNode {
           parsed.username || parsed.password || !parsed.port || parsed.pathname !== '/' || parsed.search || parsed.hash) {
         throw new Error(t('site.solver.invalidUrl'))
       }
-      await request(SET_SITE_PROTECTION_MUTATION, { enabled, url: parsed.origin })
+      if (!Number.isSafeInteger(sessionTtl) || sessionTtl < 1 || sessionTtl > 1440) {
+        throw new Error(t('site.solver.invalidTtl'))
+      }
+      await request(SET_SITE_PROTECTION_MUTATION, { enabled, url: parsed.origin, fallback, sessionTtl })
     },
     onSuccess: () => {
       setSaved(true)
@@ -73,6 +100,15 @@ export function ProtectionServiceSettings(): React.ReactNode {
         />
         {t('site.solver.enable')}
       </label>
+      <label className="mb-2 flex cursor-pointer items-center gap-2 text-xs text-txt2">
+        <input type="checkbox" checked={fallback} disabled={!enabled || settings.isPending || update.isPending} onChange={(event) => { setFallback(event.target.checked); setSaved(false) }} />
+        {t('site.solver.fallback')}
+      </label>
+      <label className="mb-2 flex items-center gap-2 text-xs text-txt2">
+        {t('site.solver.ttl')}
+        <input type="number" min={1} max={1440} step={1} disabled={!enabled || settings.isPending || update.isPending} value={sessionTtl} onChange={(event) => { setSessionTtl(Number(event.target.value)); setSaved(false) }} className="w-20 rounded-lg border border-line bg-bg px-2 py-1 text-center" />
+      </label>
+      <p className="mb-2 text-[11px] leading-relaxed text-txt3">{t('site.solver.fallbackHint')}</p>
       <div className="flex gap-2">
         <input
           dir="ltr"

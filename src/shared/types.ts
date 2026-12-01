@@ -44,6 +44,8 @@ export interface UpdateInfo {
 
 export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
 export type LocalSolverProbe = { reachable: boolean; status?: number }
+export type OcrRegion = { x: number; y: number; width: number; height: number }
+export type OcrLanguage = 'eng' | 'ara+eng'
 
 /** Only the main reader window determines whether chrome should auto-hide. */
 export type WindowState = { maximized: boolean; fullScreen: boolean }
@@ -56,6 +58,7 @@ export const IPC = {
   siteOpenBrowser: 'site:openBrowser',
   siteOpenServerWebView: 'site:openServerWebView',
   siteProbeSolver: 'site:probeSolver',
+  readerOcr: 'reader:ocr',
   windowGetState: 'window:getState',
   windowSetFullScreen: 'window:setFullScreen',
   windowStateChanged: 'window:stateChanged',

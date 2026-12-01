@@ -72,6 +72,43 @@ jobs:
 
       - run: npm ci
 
+      # Launch the actual bundled server once and validate every operation
+      # against its live schema. Introspection is read-only; no manga or
+      # download mutations are executed by the validator.
+      - name: Validate GraphQL against bundled Suwayomi
+        shell: pwsh
+        run: |
+          $bundle = Get-ChildItem ../server -Directory | Select-Object -First 1
+          $java = Join-Path $bundle.FullName "jre/bin/java.exe"
+          $jar = Join-Path $bundle.FullName "bin/Suwayomi-Server.jar"
+          $params = @(
+            '-Xmx384m',
+            '-Dsuwayomi.tachidesk.config.server.ip=127.0.0.1',
+            '-Dsuwayomi.tachidesk.config.server.port=4567',
+            '-Dsuwayomi.tachidesk.config.server.initialOpenInBrowserEnabled=false',
+            '-Dsuwayomi.tachidesk.config.server.webUIEnabled=false',
+            '-Dsuwayomi.tachidesk.config.server.kcefEnabled=false',
+            '-jar', $jar
+          )
+          $serverProcess = Start-Process -FilePath $java -ArgumentList $params -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 90; $attempt++) {
+              Start-Sleep -Seconds 1
+              try {
+                $body = '{"query":"{ aboutServer { version } }"}'
+                $response = Invoke-RestMethod -Uri 'http://127.0.0.1:4567/api/graphql' -Method POST -ContentType 'application/json' -Body $body -TimeoutSec 3
+                if ($response.data.aboutServer.version) { $ready = $true; break }
+              } catch { }
+              if ($serverProcess.HasExited) { throw "Bundled server exited during GraphQL smoke test" }
+            }
+            if (-not $ready) { throw 'Bundled server did not become ready in 90 seconds' }
+            npm run validate-gql
+            if ($LASTEXITCODE -ne 0) { throw 'GraphQL operation validation failed' }
+          } finally {
+            Stop-Process -Id $serverProcess.Id -Force -ErrorAction SilentlyContinue
+          }
+
       - run: npm run test:unit
       - run: npm run check-i18n
 

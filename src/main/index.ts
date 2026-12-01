@@ -5,6 +5,7 @@ import { checkForUpdate } from './update'
 import { IPC, type ServerStatus, type WindowState } from '../shared/types'
 import { openSiteBrowser, openServerVerification, probeLocalSolver } from './site-verification'
 import type { UserAgentProfile } from '../shared/types'
+import { ocrVisibleReader } from './ocr'
 
 const server = new ServerManager()
 let mainWindow: BrowserWindow | null = null
@@ -99,6 +100,7 @@ if (!app.requestSingleInstanceLock()) {
       openServerVerification(url, server.getStatus().baseUrl),
     )
     ipcMain.handle(IPC.siteProbeSolver, (_event, url: string) => probeLocalSolver(url))
+    ipcMain.handle(IPC.readerOcr, (_event, region, language) => ocrVisibleReader(mainWindow, region, language))
     ipcMain.handle(IPC.windowGetState, () => windowState())
     ipcMain.handle(IPC.windowSetFullScreen, (_event, enabled: boolean) => {
       if (typeof enabled !== 'boolean') throw new Error('Invalid fullscreen state')

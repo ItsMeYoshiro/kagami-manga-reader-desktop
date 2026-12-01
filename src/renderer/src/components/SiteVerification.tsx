@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n'
 import { errorMessage } from '@/lib/format'
 import { ProtectionServiceSettings } from './ProtectionServiceSettings'
 import { evaluateSourceCheck, type SourceCheckResult } from '@/lib/sources/check'
+import { diagnoseSourceFailure } from '@/lib/sources/diagnose'
 
 const PROFILE_KEY = 'kagami.sites.userAgentProfiles'
 
@@ -26,7 +27,7 @@ function rememberProfile(url: string, profile: UserAgentProfile): void {
   } catch { /* The current session still works without persistence. */ }
 }
 
-export function SiteVerification({ url, onRetry }: { url?: string | null; onRetry?: () => void | Promise<unknown> }): React.ReactNode {
+export function SiteVerification({ url, onRetry, cause }: { url?: string | null; onRetry?: () => void | Promise<unknown>; cause?: unknown }): React.ReactNode {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [address, setAddress] = useState(url ?? '')
@@ -35,6 +36,13 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
   const [awaitingClose, setAwaitingClose] = useState(false)
   const [error, setError] = useState('')
   const [checkResult, setCheckResult] = useState<SourceCheckResult | 'separate' | 'idle'>('idle')
+  const [checkedError, setCheckedError] = useState('')
+  const issue = diagnoseSourceFailure(checkedError || cause)
+  const diagnosis = issue === 'rateLimit' ? t('site.problem.rateLimit')
+    : issue === 'solverMissing' ? t('site.problem.solverMissing')
+    : issue === 'challengeDisabled' ? t('site.problem.challengeDisabled')
+    : issue === 'challenge' ? t('site.problem.challenge')
+    : issue === 'network' ? t('site.problem.network') : t('site.problem.other')
 
   const verifySource = async (): Promise<void> => {
     if (!onRetry) { setCheckResult('unknown'); return }
@@ -42,9 +50,13 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
     try {
       const response = await onRetry()
       setCheckResult(evaluateSourceCheck(response))
+      if (response && typeof response === 'object' && 'error' in response && response.error) {
+        setCheckedError(errorMessage(response.error))
+      } else setCheckedError('')
     } catch (cause) {
       setCheckResult('failed')
       setError(errorMessage(cause))
+      setCheckedError(errorMessage(cause))
     } finally {
       setBusy(false)
     }
@@ -94,6 +106,7 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
           setProfile(profileFor(url ?? ''))
           setError('')
           setCheckResult('idle')
+          setCheckedError('')
           setOpen(true)
         }}
         className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-txt2 transition hover:border-accent hover:text-accent"
@@ -106,13 +119,19 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
             role="dialog"
             aria-modal="true"
             aria-label={t('site.title')}
-            className="w-full max-w-lg rounded-panel border border-line bg-raised p-5 text-start shadow-2xl"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-panel border border-line bg-raised p-5 text-start shadow-2xl"
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-semibold">{t('site.title')}</h2>
               <button type="button" className="rounded-md px-2 text-txt2 hover:text-txt" onClick={() => setOpen(false)} aria-label={t('site.close')}>✕</button>
             </div>
             <p className="mb-3 text-xs leading-relaxed text-txt2">{t('site.explanation')}</p>
+            {cause || checkedError ? (
+              <p className="mb-3 rounded-lg border border-line bg-bg p-3 text-xs text-txt2">
+                {diagnosis}
+                {checkedError ? <span className="mt-1 block break-words text-danger">{checkedError}</span> : null}
+              </p>
+            ) : null}
             <label className="mb-1 block text-xs text-txt2" htmlFor="site-address">{t('site.address')}</label>
             <input
               id="site-address"

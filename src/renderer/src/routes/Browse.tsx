@@ -212,7 +212,7 @@ export function Browse(): React.ReactNode {
                     {result?.error ? <p className="mt-1 line-clamp-2 text-danger" title={String(result.error)}>{String(result.error)}</p> : null}
                     <div className="mt-2 flex items-center gap-2">
                       <button className="rounded border border-line px-2 py-1 hover:text-accent" onClick={() => void result?.refetch()} disabled={result?.isFetching}>{t('site.retry')}</button>
-                      {result?.isError ? <SiteVerification url={source.homeUrl} onRetry={() => result.refetch()} /> : null}
+                      {result?.isError ? <SiteVerification url={source.homeUrl} onRetry={() => result.refetch()} cause={result.error} /> : null}
                     </div>
                   </div>
                 )

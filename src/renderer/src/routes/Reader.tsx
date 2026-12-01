@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
@@ -29,7 +29,7 @@ import { IconButton } from '@/components/ui'
 import { BackIcon, FullscreenIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 import { platform } from '@/platform'
-import type { WindowState } from '@shared/types'
+import type { WindowState, OcrLanguage } from '@shared/types'
 import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 
 /** The three header selects share one look. */
@@ -45,6 +45,12 @@ export function Reader(): React.ReactNode {
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
   const [autoPlaying, setAutoPlaying] = useState(false)
+  const readerArea = useRef<HTMLDivElement>(null)
+  const [ocrLanguage, setOcrLanguage] = useState<OcrLanguage>('ara+eng')
+  const [ocrBusy, setOcrBusy] = useState(false)
+  const [ocrOpen, setOcrOpen] = useState(false)
+  const [ocrText, setOcrText] = useState('')
+  const [ocrError, setOcrError] = useState('')
   const [windowState, setWindowState] = useState<WindowState>({ maximized: false, fullScreen: false })
   const [revealedEdge, setRevealedEdge] = useState<'top' | 'bottom' | null>(null)
 
@@ -129,6 +135,28 @@ export function Reader(): React.ReactNode {
   const onAnchor = useCallback((chapterId: number, page: number, ratio: number): void => {
     saveAnchor(Number(mangaId), chapterId, page, ratio)
   }, [mangaId])
+  const recognizeVisible = async (): Promise<void> => {
+    const bounds = readerArea.current?.getBoundingClientRect()
+    if (!bounds) return
+    setOcrBusy(true)
+    setOcrError('')
+    try {
+      // Capture the art BEFORE opening a dialog that would cover the page.
+      const text = await platform.ocrReader({
+        x: Math.max(0, Math.floor(bounds.left)),
+        y: Math.max(0, Math.floor(bounds.top)),
+        width: Math.floor(bounds.width),
+        height: Math.floor(bounds.height),
+      }, ocrLanguage)
+      setOcrText(text)
+      setOcrOpen(true)
+    } catch (cause) {
+      setOcrError(cause instanceof Error ? cause.message : String(cause))
+      setOcrOpen(true)
+    } finally {
+      setOcrBusy(false)
+    }
+  }
   const active = continuous && position.id !== id ? position : {
     id, index: continuous && position.count ? position.index : index,
     count: continuous && position.count ? position.count : pages.length,
@@ -274,6 +302,16 @@ export function Reader(): React.ReactNode {
           {activeName}
         </span>
 
+        {platform.isDesktop ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <select aria-label={t('reader.ocr.language')} className={CONTROL} value={ocrLanguage} onChange={(event) => setOcrLanguage(event.target.value as OcrLanguage)}>
+              <option value="ara+eng">{t('reader.ocr.arabic')}</option>
+              <option value="eng">{t('reader.ocr.english')}</option>
+            </select>
+            <button type="button" disabled={ocrBusy} className={CONTROL} onClick={() => void recognizeVisible()}>{ocrBusy ? t('reader.ocr.busy') : t('reader.ocr.button')}</button>
+          </div>
+        ) : null}
+
         <select
           value={view.mode}
           onChange={(e) => override({ mode: e.target.value as ReadingMode })}
@@ -354,7 +392,7 @@ export function Reader(): React.ReactNode {
         />
       </header>
 
-      <div className="min-h-0 flex-1">
+      <div ref={readerArea} className="min-h-0 flex-1">
         {isPaged(view.mode) ? (
           <PagedView
             pages={pages}
@@ -406,6 +444,26 @@ export function Reader(): React.ReactNode {
           {t('reader.nextChapter')}
         </button>
       </footer>}
+      {ocrOpen ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-5" role="presentation">
+          <section role="dialog" aria-modal="true" aria-label={t('reader.ocr.title')} className="w-full max-w-xl rounded-panel border border-line bg-raised p-5 text-txt">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-semibold">{t('reader.ocr.title')}</h2>
+              <button className="rounded-lg px-3 py-1 text-txt2 hover:text-txt" onClick={() => setOcrOpen(false)}>✕</button>
+            </div>
+            {ocrError ? <p role="alert" className="mb-3 text-xs text-danger">{ocrError}</p> : null}
+            <textarea className="h-48 w-full resize-y rounded-lg border border-line bg-bg p-3 text-sm" value={ocrText} dir="auto" onChange={(event) => setOcrText(event.target.value)} placeholder={t('reader.ocr.empty')} />
+            <p className="mt-2 text-xs leading-relaxed text-txt3">{t('reader.ocr.privacy')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => void navigator.clipboard.writeText(ocrText)} disabled={!ocrText} className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50">{t('reader.ocr.copy')}</button>
+              <button type="button" disabled={!ocrText} onClick={() => {
+                if (!window.confirm(t('reader.ocr.translationConsent'))) return
+                window.open(`https://translate.google.com/?sl=auto&tl=ar&text=${encodeURIComponent(ocrText.slice(0, 4000))}`, '_blank', 'noopener')
+              }} className="rounded-full border border-line px-4 py-2 text-xs text-txt2 disabled:opacity-50">{t('reader.ocr.translate')}</button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   )
 }

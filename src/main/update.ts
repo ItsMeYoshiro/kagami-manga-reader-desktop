@@ -1,8 +1,11 @@
 import { app, net } from 'electron'
 import type { UpdateInfo } from '../shared/types'
+import { newestPreview, previewIsNewer, type PreviewRelease } from './update-version'
 
-const LATEST_RELEASE =
-  'https://api.github.com/repos/ItsMeYoshiro/kagami-manga-reader-desktop/releases/latest'
+declare const __KAGAMI_BUILD_SHA__: string
+
+const RELEASES =
+  'https://api.github.com/repos/nopoh28102/kagami-manga-reader-desktop/releases?per_page=20'
 
 /** How long to wait before deciding the answer is not coming. */
 const TIMEOUT_MS = 8000
@@ -45,7 +48,7 @@ function isNewer(candidate: string, current: string): boolean {
 export async function checkForUpdate(): Promise<UpdateInfo> {
   const current = app.getVersion()
   try {
-    const res = await net.fetch(LATEST_RELEASE, {
+    const res = await net.fetch(RELEASES, {
       headers: {
         Accept: 'application/vnd.github+json',
         // GitHub rejects API requests that do not identify themselves.
@@ -55,14 +58,26 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     })
     if (!res.ok) return { current, available: false }
 
-    const body = (await res.json()) as { tag_name?: string; html_url?: string }
-    if (!body.tag_name) return { current, available: false }
-
-    const latest = body.tag_name.replace(/^v/, '')
+    const body = (await res.json()) as PreviewRelease[]
+    if (!Array.isArray(body)) return { current, available: false }
+    const preview = newestPreview(body)
+    if (preview) {
+      const buildSha = typeof __KAGAMI_BUILD_SHA__ === 'string' ? __KAGAMI_BUILD_SHA__ : ''
+      const installedRelease = body.find((release) => release.tag_name === `preview-${buildSha.slice(0, 12)}`)
+      return {
+        current,
+        latest: preview.tag_name,
+        url: preview.html_url,
+        available: previewIsNewer(preview.tag_name, buildSha, installedRelease?.published_at, preview.published_at),
+      }
+    }
+    const stable = body.find((release) => !release.prerelease && /^v\d/.test(release.tag_name))
+    if (!stable) return { current, available: false }
+    const latest = stable.tag_name.replace(/^v/, '')
     return {
       current,
       latest,
-      url: body.html_url,
+      url: stable.html_url,
       available: isNewer(latest, current),
     }
   } catch {
