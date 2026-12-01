@@ -1,107 +1,32 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assetUrl, request } from '@/lib/gql/client'
 import { FETCH_CHAPTER_PAGES_MUTATION } from '@/lib/gql/operations/reader'
 import type { FetchChapterPagesMutation } from '@/lib/gql/generated/graphql'
-import { pageImageProps } from '@/lib/reader/pageImage'
-import { useZoomOnWheel } from '@/lib/reader/useZoomOnWheel'
-import type { FitMode, MaxWidth } from '@/lib/reader/settings'
+import { clampZoom, ZOOM_STEP, type FitMode, type MaxWidth } from '@/lib/reader/settings'
 import { useT } from '@/lib/i18n'
 import type { ReadingAnchor } from '@/lib/reader/anchor'
-import { useStableImageScroll } from '@/lib/reader/useStableImageScroll'
+import { anchorAt, anchorOffset, makeLayout, pageDimensions, rowAt, visibleRange, type Dimensions, type Layout, type VirtualRow } from '@/lib/reader/virtualLayout'
 
 type Sibling = { id: number; name: string; sourceOrder: number }
 type Segment = Sibling & { pages: string[] }
+type Row = VirtualRow & { chapterId: number; name: string; index: number; count: number; src?: string }
 export type ReadingPosition = { id: number; index: number; count: number }
+const pageKey = (chapter: number, index: number) => `p:${chapter}:${index}`
 
-const ITEM_CLASS: Record<FitMode, string> = {
-  width: 'w-full',
-  height: 'flex h-full w-full items-center-safe justify-center-safe',
-  original: 'w-full',
-}
-
-/**
- * Only mount an image close to the viewport. When scrolling past it, keep a
- * height-matched placeholder so the scroll offset never jumps backwards.
- * This caps decoded images without preventing the user from scrolling back.
- */
-function EndlessPage({
-  src, chapterId, index, count, fit, maxWidth, zoom, rootRef,
-}: {
-  src: string
-  chapterId: number
-  index: number
-  count: number
-  fit: FitMode
-  maxWidth: MaxWidth
-  zoom: number
-  rootRef: RefObject<HTMLDivElement | null>
-}): React.ReactNode {
+function Page({ row, onMeasure }: { row: Row; onMeasure: (key: string, dimensions: Dimensions) => void }): React.ReactNode {
   const t = useT()
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [near, setNear] = useState(false)
-  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null)
-  const [resolved, setResolved] = useState(false)
-  const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container || !rootRef.current) return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) {
-        const height = container.getBoundingClientRect().height
-        if (height > 0) setMeasuredHeight(height)
-        setResolved(false)
-      }
-      setNear(entry.isIntersecting)
-    }, { root: rootRef.current, rootMargin: '1600px 0px', threshold: 0 })
-    observer.observe(container)
-    return () => observer.disconnect()
-  }, [rootRef])
-
-  return (
-    <div
-      ref={containerRef}
-      data-chapter={chapterId}
-      data-index={index}
-      data-count={count}
-      className={ITEM_CLASS[fit]}
-      style={!near || !resolved || failed
-        ? measuredHeight ? { minHeight: measuredHeight } : { minHeight: '65vh' }
-        : undefined}
-    >
-      {near ? failed ? (
-        <button
-          type="button"
-          onClick={() => { setAttempt((n) => n + 1); setFailed(false); setResolved(false) }}
-          className="m-auto rounded-full border border-line px-4 py-2 text-xs text-txt2"
-        >
-          {t('reader.image.retry', { n: index + 1 })}
-        </button>
-      ) : (
-        <img
-          key={attempt}
-          src={src}
-          alt={t('reader.page', { n: index + 1 })}
-          loading="eager"
-          decoding="async"
-          onLoad={() => setResolved(true)}
-          onError={() => { setFailed(true); setResolved(true) }}
-          {...pageImageProps(fit, maxWidth, zoom)}
-          draggable={false}
-        />
-      ) : null}
-    </div>
-  )
+  const [failed, setFailed] = useState(false)
+  return failed ? <button type="button" className="rounded-full border border-line bg-raised px-4 py-2 text-xs text-txt2"
+    onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>{t('reader.image.retry', { n: row.index + 1 })}</button>
+    : <img key={attempt} src={row.src} alt={t('reader.page', { n: row.index + 1 })} loading="eager" decoding="async" draggable={false}
+      className="block max-w-none select-none object-contain" style={{ width: row.width, height: row.height }}
+      onLoad={e => onMeasure(row.key, { width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+      onError={() => setFailed(true)} />
 }
 
-/**
- * Appends chapters as the reader nears the bottom, inside the SAME scroll
- * element. A chapter header is the only boundary; no page change or route
- * navigation breaks the scroll. Only the next chapter is fetched at a time.
- *
- * Progress is reported by (chapter ID, page), never by the route's initial ID.
- */
+/** A single scroll surface. Only rows close to the viewport exist in the DOM;
+ * unloaded rows keep their geometry in a compact prefix-offset table. */
 export function EndlessView({
   first, siblings, restoredIndex, restoredAnchor, fit, maxWidth, zoom, autoScrollSpeed,
   onZoom, onPosition, onComplete, onAnchor,
@@ -121,26 +46,116 @@ export function EndlessView({
 }): React.ReactNode {
   const t = useT()
   const rootRef = useRef<HTMLDivElement>(null)
-  const sentinelRef = useRef<HTMLDivElement>(null)
-  const loadingRef = useRef(false)
-  const restoredRef = useRef(false)
-  const completedRef = useRef(new Set<number>())
-  const latestAnchorRef = useRef<{ chapterId: number; page: number; ratio: number } | null>(null)
-  const lastSavedAtRef = useRef(0)
   const [segments, setSegments] = useState<Segment[]>(() => [first])
+  const [dimensions, setDimensions] = useState<Map<string, Dimensions>>(() => new Map())
+  const [viewport, setViewport] = useState<Dimensions>({ width: 900, height: 700 })
+  const [top, setTop] = useState(0)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState('')
-  useStableImageScroll(rootRef, segments)
-  useZoomOnWheel(rootRef, zoom, onZoom)
+  const mounted = useRef(false)
+  const loadingRef = useRef(false)
+  const initialized = useRef(false)
+  const previousLayout = useRef<Layout<Row> | null>(null)
+  const previousViewport = useRef(viewport)
+  const zoomAnchor = useRef<{ key: string; ratio: number; y: number } | null>(null)
+  const frame = useRef(0)
+  const completed = useRef(new Set<number>())
+  const seenLast = useRef(new Set<number>())
+  const lastSaved = useRef(0)
+  const latest = useRef<{ chapterId: number; page: number; ratio: number } | null>(null)
+
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const measure = () => {
+      const next = { width: Math.max(1, root.clientWidth), height: Math.max(1, root.clientHeight) }
+      setViewport(old => old.width === next.width && old.height === next.height ? old : next)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
+
+  const layout = useMemo(() => {
+    const rows: Row[] = []
+    segments.forEach((chapter, ci) => {
+      if (ci) rows.push({ key: `h:${chapter.id}`, chapterId: chapter.id, name: chapter.name, index: -1, count: chapter.pages.length, width: viewport.width, height: 112 })
+      chapter.pages.forEach((src, index) => {
+        const key = pageKey(chapter.id, index)
+        rows.push({ key, chapterId: chapter.id, name: chapter.name, index, count: chapter.pages.length, src, ...pageDimensions(dimensions.get(key), viewport, fit, maxWidth, zoom) })
+      })
+    })
+    return makeLayout(rows)
+  }, [segments, dimensions, viewport, fit, maxWidth, zoom])
+
+  const measurePage = useCallback((key: string, value: Dimensions) => {
+    if (!value.width || !value.height) return
+    setDimensions(old => {
+      const known = old.get(key)
+      if (known?.width === value.width && known.height === value.height) return old
+      const next = new Map(old); next.set(key, value); return next
+    })
+  }, [])
+
+  // Preserve the visible fraction of the same row through image decoding,
+  // viewport resize, zoom and new chapter append. Native anchoring is disabled.
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const old = previousLayout.current
+    if (!initialized.current) {
+      const i = Math.max(0, Math.min(first.pages.length - 1, restoredAnchor?.page ?? restoredIndex))
+      const key = pageKey(first.id, i)
+      const ratio = restoredAnchor?.page === i ? restoredAnchor.ratio : 0
+      const offset = anchorOffset(layout, { key, ratio })
+      if (offset !== null) root.scrollTop = Math.max(0, offset - (restoredAnchor ? viewport.height / 2 : 0))
+      initialized.current = true
+      onPosition({ id: first.id, index: i, count: first.pages.length })
+      latest.current = { chapterId: first.id, page: i, ratio }
+    } else if (old) {
+      const pointer = zoomAnchor.current
+      const anchor = pointer ?? anchorAt(old, root.scrollTop + previousViewport.current.height / 2)
+      const offset = anchor && anchorOffset(layout, anchor)
+      if (typeof offset === 'number') root.scrollTop = Math.max(0, offset - (pointer?.y ?? viewport.height / 2))
+      zoomAnchor.current = null
+    }
+    previousLayout.current = layout
+    previousViewport.current = viewport
+    setTop(root.scrollTop)
+  }, [layout, viewport, first.id, first.pages.length, restoredIndex, restoredAnchor, onPosition])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      if (!e.deltaY) return
+      const next = clampZoom(zoom * (e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP))
+      if (next === zoom) return
+      const y = e.clientY - root.getBoundingClientRect().top
+      const anchor = anchorAt(layout, root.scrollTop + y)
+      if (anchor) zoomAnchor.current = { ...anchor, y }
+      onZoom(next)
+    }
+    root.addEventListener('wheel', wheel, { passive: false })
+    return () => root.removeEventListener('wheel', wheel)
+  }, [layout, zoom, onZoom])
 
   useEffect(() => {
     if (!autoScrollSpeed) return
     const root = rootRef.current
     if (!root) return
-    let handle = 0
-    let previous = 0
-    const tick = (time: number): void => {
-      if (previous) root.scrollTop += autoScrollSpeed * Math.min((time - previous) / 1000, 0.1)
+    let handle = 0, previous = 0, fractional = 0
+    const tick = (time: number) => {
+      if (previous) {
+        fractional += autoScrollSpeed * Math.min((time - previous) / 1000, 0.1)
+        const step = Math.floor(fractional)
+        if (step) { root.scrollTop += step; fractional -= step }
+      }
       previous = time
       handle = requestAnimationFrame(tick)
     }
@@ -148,162 +163,115 @@ export function EndlessView({
     return () => cancelAnimationFrame(handle)
   }, [autoScrollSpeed])
 
-  useEffect(() => () => {
-    const anchor = latestAnchorRef.current
-    if (anchor) onAnchor(anchor.chapterId, anchor.page, anchor.ratio)
-  }, [onAnchor])
-
+  const ordered = useMemo(() => [...siblings].sort((a, b) => a.sourceOrder - b.sourceOrder), [siblings])
   const last = segments[segments.length - 1]
-  const ordered = [...siblings].sort((a, b) => a.sourceOrder - b.sourceOrder)
-  const lastPosition = ordered.findIndex((s) => s.id === last.id)
+  const lastPosition = ordered.findIndex(s => s.id === last.id)
   const next = lastPosition >= 0 ? ordered[lastPosition + 1] : undefined
-
   const append = useCallback(async () => {
     if (!next || loadingRef.current) return
     loadingRef.current = true
-    setLoading(true)
-    setFailed('')
+    setLoading(true); setFailed('')
     try {
-      const result = await request<FetchChapterPagesMutation>(FETCH_CHAPTER_PAGES_MUTATION, {
-        chapterId: next.id,
-      })
-      const pages = (result.fetchChapterPages?.pages ?? []).map((p) => assetUrl(p) ?? p)
+      const result = await request<FetchChapterPagesMutation>(FETCH_CHAPTER_PAGES_MUTATION, { chapterId: next.id })
+      const pages = (result.fetchChapterPages?.pages ?? []).map(p => assetUrl(p) ?? p)
       if (!pages.length) throw new Error(t('reader.endless.emptyChapter'))
-      setSegments((current) => current.some((s) => s.id === next.id) ? current : [...current, { ...next, pages }])
+      if (mounted.current) setSegments(current => current.some(s => s.id === next.id) ? current : [...current, { ...next, pages }])
     } catch (cause) {
-      setFailed(cause instanceof Error ? cause.message : String(cause))
+      if (mounted.current) setFailed(cause instanceof Error ? cause.message : String(cause))
     } finally {
       loadingRef.current = false
-      setLoading(false)
+      if (mounted.current) setLoading(false)
     }
   }, [next?.id, next?.name, next?.sourceOrder, t])
 
   useEffect(() => {
-    const root = rootRef.current
-    const target = sentinelRef.current
-    if (!root || !target || !next || failed) return
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void append()
-    }, { root, rootMargin: '800px 0px', threshold: 0 })
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [next?.id, segments.length, append, failed])
+    if (next && !failed && !loading && top + viewport.height + 1200 >= layout.total) void append()
+  }, [next?.id, failed, loading, top, viewport.height, layout.total, append])
 
-  // The visible page at the centre of the viewport is the current chapter's
-  // cursor. This also updates the server's read flags via useReadingProgress.
-  useEffect(() => {
+  const checkpoint = useCallback((force = false) => {
     const root = rootRef.current
-    if (!root) return
-    const observer = new IntersectionObserver((entries) => {
-      if (!restoredRef.current) return
-      const visible = entries.filter((entry) => entry.isIntersecting)
-      if (!visible.length) return
-      const middle = root.getBoundingClientRect().top + root.clientHeight / 2
-      visible.sort((a, b) =>
-        Math.abs(a.boundingClientRect.top + a.boundingClientRect.height / 2 - middle) -
-        Math.abs(b.boundingClientRect.top + b.boundingClientRect.height / 2 - middle))
-      const element = visible[0].target as HTMLElement
-      onPosition({
-        id: Number(element.dataset.chapter),
-        index: Number(element.dataset.index),
-        count: Number(element.dataset.count),
-      })
-    }, { root, rootMargin: '-48% 0px -48% 0px', threshold: 0 })
-    for (const page of root.querySelectorAll<HTMLElement>('[data-chapter][data-index]')) {
-      observer.observe(page)
+    if (!root || !initialized.current) return
+    const y = root.scrollTop + root.clientHeight / 2
+    let i = rowAt(layout, y)
+    if (i < 0) return
+    if (!layout.rows[i].src) i = Math.min(i + 1, layout.rows.length - 1)
+    const row = layout.rows[i]
+    if (!row.src) return
+    const ratio = Math.max(0, Math.min(1, (y - layout.offsets[i]) / row.height))
+    latest.current = { chapterId: row.chapterId, page: row.index, ratio }
+    onPosition({ id: row.chapterId, index: row.index, count: row.count })
+    if (force || Date.now() - lastSaved.current >= 250) {
+      onAnchor(row.chapterId, row.index, ratio)
+      lastSaved.current = Date.now()
     }
-    return () => observer.disconnect()
-  }, [segments, onPosition])
-
-  // Restore the exact location inside a long page when we have a local anchor;
-  // the backend's chapter-page number is the cross-device fallback.
-  useEffect(() => {
-    // Restoration is an initialization step, not a reaction to progress
-    // updates: re-running this while images load or the user scrolls would
-    // jump back to a previously saved chapter/page.
-    if (restoredRef.current) return
-    const index = restoredAnchor && restoredAnchor.page < first.pages.length
-      ? restoredAnchor.page : restoredIndex
-    const ratio = restoredAnchor && restoredAnchor.page === index ? restoredAnchor.ratio : 0
-    const page = rootRef.current?.querySelector<HTMLElement>(
-      `[data-chapter="${first.id}"][data-index="${index}"]`,
-    )
-    const root = rootRef.current
-    if (!root || !page) return
-    const pageBox = page.getBoundingClientRect()
-    const rootBox = root.getBoundingClientRect()
-    root.scrollTop += pageBox.top - rootBox.top + ratio * pageBox.height - (restoredAnchor ? root.clientHeight / 2 : 0)
-    restoredRef.current = true
-    onPosition({ id: first.id, index, count: first.pages.length })
-  }, [first.id, first.pages.length, restoredIndex, restoredAnchor?.page, restoredAnchor?.ratio])
-
-  const onScroll = (): void => {
-    if (!restoredRef.current) return
-    const root = rootRef.current
-    if (!root) return
-    const middle = root.getBoundingClientRect().top + root.clientHeight / 2
-    for (const page of root.querySelectorAll<HTMLElement>('[data-chapter][data-index]')) {
-      const box = page.getBoundingClientRect()
-      if (box.top > middle || box.bottom < middle) continue
-      const chapterId = Number(page.dataset.chapter)
-      const index = Number(page.dataset.index)
-      const ratio = Math.max(0, Math.min(1, (middle - box.top) / Math.max(1, box.height)))
-      onPosition({ id: chapterId, index, count: Number(page.dataset.count) })
-      latestAnchorRef.current = { chapterId, page: index, ratio }
-      if (Date.now() - lastSavedAtRef.current > 600) {
-        onAnchor(chapterId, index, ratio)
-        lastSavedAtRef.current = Date.now()
-      }
-      break
+    // Only complete a chapter if its final image was actually loaded and
+    // visible. Restoring past earlier pages must not mark unseen chapters.
+    const bottom = root.scrollTop + root.clientHeight
+    const [start, end] = visibleRange(layout, root.scrollTop, root.clientHeight, 0)
+    for (let j = start; j < end; j++) {
+      const candidate = layout.rows[j]
+      if (candidate.src && candidate.index === candidate.count - 1 && dimensions.has(candidate.key) &&
+          layout.offsets[j] < bottom && layout.offsets[j + 1] > root.scrollTop) seenLast.current.add(candidate.chapterId)
     }
-    const bottom = root.getBoundingClientRect().bottom - 32
-    const sections = root.querySelectorAll<HTMLElement>('[data-segment-chapter]')
-    for (const section of sections) {
-      const chapterId = Number(section.dataset.segmentChapter)
-      if (section.getBoundingClientRect().bottom > bottom || completedRef.current.has(chapterId)) continue
-      const segment = segments.find((s) => s.id === chapterId)
+    for (const chapterId of seenLast.current) {
+      if (completed.current.has(chapterId)) continue
+      const segment = segments.find(s => s.id === chapterId)
       if (!segment) continue
-      completedRef.current.add(chapterId)
-      void onComplete(chapterId, segment.pages.length).catch(() => {
-        // Let a later scroll retry if the server briefly lost connectivity.
-        completedRef.current.delete(chapterId)
-      })
+      const endIndex = layout.byKey.get(pageKey(chapterId, segment.pages.length - 1))
+      if (endIndex === undefined || layout.offsets[endIndex + 1] > bottom + 2) continue
+      completed.current.add(chapterId)
+      void onComplete(chapterId, segment.pages.length).catch(() => completed.current.delete(chapterId))
     }
-  }
+  }, [layout, dimensions, segments, onPosition, onAnchor, onComplete])
 
-  return (
-    <div ref={rootRef} onScroll={onScroll} className="h-full w-full overflow-auto" role="region" aria-label={t('reader.endless.region')}>
-      {segments.map((chapter, segmentIndex) => (
-        <section key={chapter.id} data-segment-chapter={chapter.id}>
-          {segmentIndex > 0 ? (
-            <div className="border-y border-accent/50 bg-[#18131f] px-5 py-8 text-center" role="separator">
-              <p className="mb-2 text-[11px] tracking-widest text-accent">{t('reader.endless.next')}</p>
-              <h2 className="text-lg font-semibold text-white" dir="auto">{chapter.name}</h2>
-            </div>
-          ) : null}
-          {chapter.pages.map((src, index) => (
-            <EndlessPage
-              key={`${chapter.id}-${index}`}
-              src={src}
-              chapterId={chapter.id}
-              index={index}
-              count={chapter.pages.length}
-              fit={fit}
-              maxWidth={maxWidth}
-              zoom={zoom}
-              rootRef={rootRef}
-            />
-          ))}
-        </section>
-      ))}
-      <div ref={sentinelRef} className="min-h-12 py-3 text-center text-xs text-txt3">
-        {failed ? (
-          <div role="alert" className="space-y-2">
-            <p>{t('reader.endless.failed', { error: failed })}</p>
-            <button className="rounded-full border border-line px-4 py-2" onClick={() => void append()}>{t('reader.endless.retry')}</button>
-          </div>
-        ) : loading ? t('reader.endless.loading') : !next ? t('reader.endless.finished') : null}
-      </div>
+  // Capture the true scroll offset synchronously on window close, even if the
+  // last animation frame has not run yet. Local storage survives backend exit.
+  const checkpointRef = useRef(checkpoint)
+  useLayoutEffect(() => { checkpointRef.current = checkpoint }, [checkpoint])
+  useEffect(() => {
+    const flush = () => checkpointRef.current(true)
+    const hidden = () => { if (document.visibilityState === 'hidden') flush() }
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('beforeunload', flush)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      cancelAnimationFrame(frame.current)
+      const anchor = latest.current
+      if (anchor) onAnchor(anchor.chapterId, anchor.page, anchor.ratio)
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('beforeunload', flush)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [onAnchor])
+
+  const onScroll = () => {
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      if (rootRef.current) setTop(rootRef.current.scrollTop)
+      checkpointRef.current()
+    })
+  }
+  useEffect(() => { checkpointRef.current() }, [layout, top])
+
+  const [start, end] = visibleRange(layout, top, viewport.height)
+  const visible = layout.rows.slice(start, end)
+  const width = Math.max(viewport.width, ...visible.map(row => row.width))
+
+  return <div ref={rootRef} onScroll={onScroll} tabIndex={0} dir="ltr" style={{ overflowAnchor: 'none' }}
+    className="h-full w-full overflow-auto outline-none" role="region" aria-label={t('reader.endless.region')}>
+    <div className="relative" style={{ height: layout.total, width }}>
+      {visible.map((row, offset) => <div key={row.key} className="absolute inset-x-0 flex items-center justify-center"
+        style={{ top: layout.offsets[start + offset], height: row.height }}>
+        {row.src ? <Page row={row} onMeasure={measurePage} /> : <div className="flex h-full w-full flex-col items-center justify-center border-y border-accent/50 bg-[#18131f] px-5 text-center" role="separator">
+          <p className="mb-2 text-[11px] tracking-widest text-accent">{t('reader.endless.next')}</p>
+          <h2 className="line-clamp-2 text-lg font-semibold text-white" dir="auto">{row.name}</h2>
+        </div>}
+      </div>)}
     </div>
-  )
+    <div className="min-h-12 py-3 text-center text-xs text-txt3" dir="auto">
+      {failed ? <div role="alert" className="space-y-2"><p>{t('reader.endless.failed', { error: failed })}</p><button className="rounded-full border border-line px-4 py-2" onClick={() => void append()}>{t('reader.endless.retry')}</button></div>
+        : loading ? t('reader.endless.loading') : !next ? t('reader.endless.finished') : null}
+    </div>
+  </div>
 }
