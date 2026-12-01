@@ -229,6 +229,14 @@ export const en: Dictionary = {
   'settings.checkUpdatesHint':
     'Asks GitHub once per launch what the newest release is. It is the only request Kagami makes outside its own server.',
 
+  // --- categories ------------------------------------------------------------
+  'categories.title': 'Categories',
+  'categories.all': 'All',
+  'categories.new': '+ New',
+  'categories.newName': 'Category name',
+  'categories.empty.title': 'Nothing in this category',
+  'categories.empty.body': 'Open a title in your library to file it here.',
+
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'Backup and restore…',
   'backup.menuHint': 'Export or restore the library as a .tachibk file, the same format Mihon and Suwayomi use.',

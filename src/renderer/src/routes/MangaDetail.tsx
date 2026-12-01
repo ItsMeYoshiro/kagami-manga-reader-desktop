@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assetUrl, request } from '@/lib/gql/client'
 import { statusLabel } from '@/lib/format'
 import { ChapterList } from '@/components/ChapterList'
+import { MangaCategories } from '@/components/MangaCategories'
 import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
 import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
@@ -170,6 +171,14 @@ export function MangaDetail(): React.ReactNode {
                   {manga.inLibrary ? t('manga.inLibrary') : t('manga.addToLibrary')}
                 </Button>
               </div>
+
+              {/* Shelves are part of the library: a title outside it has none. */}
+              {manga.inLibrary ? (
+                <MangaCategories
+                  mangaId={mangaId}
+                  assigned={manga.categories.nodes.map((c) => c.id)}
+                />
+              ) : null}
 
               {manga.description ? (
                 <div className="mt-5">
