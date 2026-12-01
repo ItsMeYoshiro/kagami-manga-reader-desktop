@@ -4,6 +4,7 @@ import { platform } from '@/platform'
 import { useT } from '@/lib/i18n'
 import { errorMessage } from '@/lib/format'
 import { ProtectionServiceSettings } from './ProtectionServiceSettings'
+import { evaluateSourceCheck, type SourceCheckResult } from '@/lib/sources/check'
 
 const PROFILE_KEY = 'kagami.sites.userAgentProfiles'
 
@@ -33,6 +34,21 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
   const [busy, setBusy] = useState(false)
   const [awaitingClose, setAwaitingClose] = useState(false)
   const [error, setError] = useState('')
+  const [checkResult, setCheckResult] = useState<SourceCheckResult | 'separate' | 'idle'>('idle')
+
+  const verifySource = async (): Promise<void> => {
+    if (!onRetry) { setCheckResult('unknown'); return }
+    setBusy(true)
+    try {
+      const response = await onRetry()
+      setCheckResult(evaluateSourceCheck(response))
+    } catch (cause) {
+      setCheckResult('failed')
+      setError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const checkUrl = (): string => {
     const parsed = new URL(address.trim())
@@ -45,6 +61,7 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
   const run = async (mode: 'server' | 'browser'): Promise<void> => {
     setBusy(true)
     setError('')
+    setCheckResult('idle')
     try {
       const site = checkUrl()
       rememberProfile(site, profile)
@@ -53,10 +70,12 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
         await platform.openServerWebView(site)
         // An independent Chromium window has a separate cookie jar. Only
         // Suwayomi's own KCEF view can carry its verification to extensions.
-        if (onRetry) await onRetry()
-        setOpen(false)
+        // The browser's visible success alone is not sufficient: ask the
+        // installed extension for manga again and inspect its actual result.
+        await verifySource()
       } else {
         await platform.openSiteBrowser(site, profile)
+        setCheckResult('separate')
       }
     } catch (cause) {
       setError(errorMessage(cause))
@@ -74,6 +93,7 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
           setAddress(url ?? '')
           setProfile(profileFor(url ?? ''))
           setError('')
+          setCheckResult('idle')
           setOpen(true)
         }}
         className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-txt2 transition hover:border-accent hover:text-accent"
@@ -118,9 +138,14 @@ export function SiteVerification({ url, onRetry }: { url?: string | null; onRetr
             <div className="flex flex-wrap gap-2">
               <button disabled={busy} onClick={() => void run('server')} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50">{t('site.openServer')}</button>
               <button disabled={busy} onClick={() => void run('browser')} className="rounded-lg border border-line px-3 py-2 text-xs text-txt disabled:opacity-50">{t('site.openBrowser')}</button>
-              {onRetry ? <button disabled={busy} onClick={() => { onRetry(); setOpen(false) }} className="rounded-lg border border-line px-3 py-2 text-xs text-txt">{t('site.retry')}</button> : null}
+              {onRetry ? <button disabled={busy} onClick={() => void verifySource()} className="rounded-lg border border-line px-3 py-2 text-xs text-txt">{t('site.retry')}</button> : null}
             </div>
             {awaitingClose ? <p role="status" className="mt-3 text-xs text-accent">{t('site.waitingForClose')}</p> : null}
+            {checkResult !== 'idle' ? (
+              <p role="status" className={`mt-3 rounded-lg p-3 text-xs leading-relaxed ${checkResult === 'ok' ? 'bg-accent/10 text-accent' : checkResult === 'failed' ? 'bg-danger/10 text-danger' : 'bg-raised2 text-txt2'}`}>
+                {checkResult === 'ok' ? t('site.check.ok') : checkResult === 'failed' ? t('site.check.failed') : checkResult === 'separate' ? t('site.check.separate') : t('site.check.unknown')}
+              </p>
+            ) : null}
             <p className="mt-3 text-xs leading-relaxed text-txt3">{t('site.sessionNote')}</p>
             <ProtectionServiceSettings />
             {error ? <p role="alert" className="mt-2 text-xs text-danger">{error}</p> : null}

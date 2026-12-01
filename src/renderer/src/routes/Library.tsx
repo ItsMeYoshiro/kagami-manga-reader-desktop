@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useLibrary } from '@/lib/queries'
 import { MangaGrid } from '@/components/MangaGrid'
@@ -10,6 +10,9 @@ import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
 import { UpdateFilters } from '@/components/UpdateFilters'
 import { Button, Chip, EmptyState, ErrorNote, ScreenTitle, TopBar } from '@/components/ui'
 import { RefreshIcon } from '@/components/ui/Icons'
+import { CATEGORIES_QUERY, CREATE_CATEGORY_MUTATION } from '@/lib/gql/operations/categories'
+import { SYNC_LIBRARY_MUTATION } from '@/lib/gql/operations/backup'
+import { BackupCenter } from '@/components/BackupCenter'
 import {
   STOP_UPDATE_MUTATION,
   UPDATE_LIBRARY_MUTATION,
@@ -23,6 +26,19 @@ export function Library(): React.ReactNode {
   const { running, done, total, skipped, lastUpdate, connected } = useLibraryUpdate()
 
   const { data, isLoading, error } = useLibrary()
+  const [categoryId, setCategoryId] = useState('all')
+  const [categoryName, setCategoryName] = useState('')
+  const categories = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => request<{ categories: { nodes: { id: number; name: string; default: boolean }[] } }>(CATEGORIES_QUERY),
+  })
+  const createCategory = useMutation({
+    mutationFn: (name: string) => request(CREATE_CATEGORY_MUTATION, { name }),
+    onSuccess: () => { setCategoryName(''); void qc.invalidateQueries({ queryKey: ['categories'] }) },
+  })
+  const sync = useMutation({
+    mutationFn: () => request<{ startSync: { result: string } }>(SYNC_LIBRARY_MUTATION),
+  })
 
   const update = useMutation({
     mutationFn: () => request<UpdateLibraryMutation>(UPDATE_LIBRARY_MUTATION),
@@ -58,6 +74,12 @@ export function Library(): React.ReactNode {
   const stop = useMutation({ mutationFn: () => request(STOP_UPDATE_MUTATION) })
 
   const items = data?.mangas.nodes ?? []
+  // The checked-in generated operation types predate the category selection;
+  // the backend schema exposes manga.categories and the operation fetches it.
+  const filteredItems = categoryId === 'all' ? items : items.filter((item) =>
+    ((item as typeof item & { categories?: { nodes: { id: number }[] } }).categories?.nodes ?? [])
+      .some((cat) => String(cat.id) === categoryId),
+  )
   const unread = items.reduce((sum, m) => sum + m.unreadCount, 0)
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
@@ -109,6 +131,26 @@ export function Library(): React.ReactNode {
         )}
       </TopBar>
 
+      <div className="flex flex-wrap items-center gap-2 border-b border-line/40 px-6 py-2 text-xs text-txt2">
+        <label htmlFor="category-filter">{t('categories.title')}</label>
+        <select id="category-filter" className="rounded-lg border border-line bg-raised px-2 py-1.5" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+          <option value="all">{t('categories.all')}</option>
+          {(categories.data?.categories.nodes ?? []).filter((cat) => !cat.default).map((cat) => (
+            <option key={cat.id} value={cat.id}>{cat.name}</option>
+          ))}
+        </select>
+        <form className="flex gap-1" onSubmit={(event) => { event.preventDefault(); if (categoryName.trim()) createCategory.mutate(categoryName.trim()) }}>
+          <input aria-label={t('categories.newName')} placeholder={t('categories.newName')} className="w-28 rounded-lg border border-line bg-raised px-2 py-1" value={categoryName} onChange={(event) => setCategoryName(event.target.value)} maxLength={50} />
+          <button type="submit" disabled={createCategory.isPending || !categoryName.trim()} className="rounded-lg border border-line px-2 py-1 disabled:opacity-40">{t('categories.add')}</button>
+        </form>
+        <div className="flex-1" />
+        <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className="rounded-lg border border-line px-2 py-1.5 hover:text-accent">{t('backup.sync')}</button>
+        {sync.isSuccess ? <span>{sync.data.startSync.result === 'SUCCESS' ? t('backup.syncStarted') : t('backup.syncDisabled')}</span> : null}
+        {sync.error || createCategory.error ? <span role="alert" className="text-danger">{String(sync.error || createCategory.error)}</span> : null}
+      </div>
+
+      <BackupCenter />
+
       {nothingUpdated ? (
         <p className="shrink-0 bg-warn/10 px-6 py-2.5 text-xs text-warn">
           {skippedAtTrigger > 0
@@ -133,7 +175,7 @@ export function Library(): React.ReactNode {
             }
           />
         ) : (
-          <MangaGrid items={items} />
+          <MangaGrid items={filteredItems} />
         )}
       </div>
     </div>

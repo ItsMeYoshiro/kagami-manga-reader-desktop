@@ -43,6 +43,7 @@ export interface UpdateInfo {
 }
 
 export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
+export type LocalSolverProbe = { reachable: boolean; status?: number }
 
 /** Only the main reader window determines whether chrome should auto-hide. */
 export type WindowState = { maximized: boolean; fullScreen: boolean }
@@ -54,6 +55,7 @@ export const IPC = {
   updateCheck: 'update:check',
   siteOpenBrowser: 'site:openBrowser',
   siteOpenServerWebView: 'site:openServerWebView',
+  siteProbeSolver: 'site:probeSolver',
   windowGetState: 'window:getState',
   windowSetFullScreen: 'window:setFullScreen',
   windowStateChanged: 'window:stateChanged',

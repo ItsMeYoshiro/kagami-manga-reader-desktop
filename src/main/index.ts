@@ -3,7 +3,7 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { ServerManager } from './server/manager'
 import { checkForUpdate } from './update'
 import { IPC, type ServerStatus, type WindowState } from '../shared/types'
-import { openSiteBrowser, openServerVerification } from './site-verification'
+import { openSiteBrowser, openServerVerification, probeLocalSolver } from './site-verification'
 import type { UserAgentProfile } from '../shared/types'
 
 const server = new ServerManager()
@@ -98,6 +98,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.siteOpenServerWebView, (_event, url: string) =>
       openServerVerification(url, server.getStatus().baseUrl),
     )
+    ipcMain.handle(IPC.siteProbeSolver, (_event, url: string) => probeLocalSolver(url))
     ipcMain.handle(IPC.windowGetState, () => windowState())
     ipcMain.handle(IPC.windowSetFullScreen, (_event, enabled: boolean) => {
       if (typeof enabled !== 'boolean') throw new Error('Invalid fullscreen state')

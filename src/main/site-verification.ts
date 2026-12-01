@@ -1,4 +1,5 @@
-import { BrowserWindow, clipboard, shell } from 'electron'
+import { BrowserWindow, clipboard, net, shell } from 'electron'
+import type { LocalSolverProbe } from '../shared/types'
 
 export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
 
@@ -25,6 +26,21 @@ const MOBILE_UA = `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (
 // Keep verification windows alive after their IPC handler returns. Electron
 // windows without a retained JS reference can be garbage-collected and closed.
 const verificationWindows = new Set<BrowserWindow>()
+
+/** Check only a user-configured loopback service; never probe arbitrary URLs. */
+export async function probeLocalSolver(raw: string): Promise<LocalSolverProbe> {
+  const address = new URL(raw)
+  if (address.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(address.hostname) ||
+      !address.port || address.username || address.password || address.pathname !== '/' || address.search || address.hash) {
+    throw new Error('The solver health check only accepts a loopback HTTP service with a port.')
+  }
+  try {
+    const result = await net.fetch(address.origin, { method: 'GET', signal: AbortSignal.timeout(3500) })
+    return { reachable: result.ok, status: result.status }
+  } catch {
+    return { reachable: false }
+  }
+}
 
 function guardedWindow(serverOrigin?: string): BrowserWindow {
   const window = new BrowserWindow({

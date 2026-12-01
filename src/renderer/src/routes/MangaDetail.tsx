@@ -9,11 +9,13 @@ import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { chapterToResume } from '@/lib/reader/resumeChapter'
 import { SourceMigration } from '@/components/SourceMigration'
+import { MangaCategories } from '@/components/MangaCategories'
 import {
   MANGA_DETAIL_QUERY,
   FETCH_MANGA_AND_CHAPTERS_MUTATION,
 } from '@/lib/gql/operations/manga'
 import { SET_IN_LIBRARY_MUTATION } from '@/lib/gql/operations/library'
+import { ENQUEUE_DOWNLOADS_MUTATION } from '@/lib/gql/operations/downloads'
 import type {
   FetchMangaAndChaptersMutation,
   MangaDetailQuery,
@@ -66,6 +68,7 @@ export function MangaDetail(): React.ReactNode {
       void qc.invalidateQueries({ queryKey: ['library'] })
     },
   })
+  const bulkDownload = useMutation({ mutationFn: (ids: number[]) => request(ENQUEUE_DOWNLOADS_MUTATION, { ids }) })
 
   if (detail.isLoading) {
     return <p className="p-8 text-[13px] text-txt3">{t('manga.loading')}</p>
@@ -78,6 +81,7 @@ export function MangaDetail(): React.ReactNode {
   }
 
   const chapters = manga.chapters.nodes
+  const nextOffline = chapters.filter((c) => !c.isRead && !c.isDownloaded).sort((a, b) => a.sourceOrder - b.sourceOrder).slice(0, 10).map((c) => c.id)
   // Sources repeat genres -- some list the same tag once per language entry.
   // Left alone that is both a duplicated chip and a duplicated React key.
   const genres = [...new Set(manga.genre)]
@@ -176,6 +180,7 @@ export function MangaDetail(): React.ReactNode {
               </div>
 
               <SourceMigration manga={manga} />
+              {manga.inLibrary ? <MangaCategories mangaId={mangaId} assigned={((manga as typeof manga & { categories?: { nodes: { id: number }[] } }).categories?.nodes ?? []).map((category) => category.id)} /> : null}
 
               {manga.description ? (
                 <div className="mt-5">
@@ -217,12 +222,19 @@ export function MangaDetail(): React.ReactNode {
           <h2 className="font-display text-[15px] text-txt">
             {tp('manga.chapters', chapters.length)}
           </h2>
+          {nextOffline.length > 0 ? (
+            <button type="button" className="rounded-full border border-line px-3 py-1 text-xs text-txt2 hover:text-accent disabled:opacity-50" disabled={bulkDownload.isPending} onClick={() => bulkDownload.mutate(nextOffline)}>
+              {t('backup.offlineNext', { n: nextOffline.length })}
+            </button>
+          ) : null}
+          {bulkDownload.isSuccess ? <span className="text-xs text-accent">{t('backup.offlineQueued')}</span> : null}
           {hydrate.isPending ? (
             <span className="text-xs text-txt3">{t('manga.fetching')}</span>
           ) : null}
         </div>
 
         {hydrate.isError ? <ErrorNote>{(hydrate.error as Error).message}</ErrorNote> : null}
+        {bulkDownload.error ? <ErrorNote>{(bulkDownload.error as Error).message}</ErrorNote> : null}
 
         <ChapterList mangaId={mangaId} chapters={chapters} />
       </div>

@@ -1,4 +1,4 @@
-import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState } from '@shared/types'
+import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState, LocalSolverProbe } from '@shared/types'
 
 /**
  * The platform boundary.
@@ -15,6 +15,7 @@ export interface Platform {
   checkForUpdate(): Promise<UpdateInfo>
   openSiteBrowser(url: string, profile: UserAgentProfile): Promise<void>
   openServerWebView(url: string): Promise<void>
+  probeSolver(url: string): Promise<LocalSolverProbe>
   getWindowState(): Promise<WindowState>
   setFullScreen(enabled: boolean): Promise<WindowState>
   onWindowStateChanged(cb: (state: WindowState) => void): () => void
@@ -29,6 +30,7 @@ const electron: Platform = {
   checkForUpdate: () => window.kagami.update.check(),
   openSiteBrowser: (url, profile) => window.kagami.site.openBrowser(url, profile),
   openServerWebView: (url) => window.kagami.site.openServerWebView(url),
+  probeSolver: (url) => window.kagami.site.probeSolver(url),
   getWindowState: () => window.kagami.window.getState(),
   setFullScreen: (enabled) => window.kagami.window.setFullScreen(enabled),
   onWindowStateChanged: (cb) => window.kagami.window.onStateChanged(cb),
@@ -48,6 +50,7 @@ const browser: Platform = {
   checkForUpdate: async () => ({ current: '0.0.0', available: false }),
   openSiteBrowser: async (url) => { window.open(url, '_blank', 'noopener') },
   openServerWebView: async () => { throw new Error('Suwayomi WebView is available only in the desktop app.') },
+  probeSolver: async () => ({ reachable: false }),
   getWindowState: async () => ({ maximized: false, fullScreen: !!document.fullscreenElement }),
   setFullScreen: async (enabled) => {
     if (enabled && !document.fullscreenElement) await document.documentElement.requestFullscreen()

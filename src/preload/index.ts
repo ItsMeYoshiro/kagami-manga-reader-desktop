@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile, type WindowState } from '../shared/types'
+import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile, type WindowState, type LocalSolverProbe } from '../shared/types'
 
 /**
  * The only bridge between the renderer and Electron.
@@ -27,6 +27,8 @@ const api = {
       ipcRenderer.invoke(IPC.siteOpenBrowser, url, profile),
     openServerWebView: (url: string): Promise<void> =>
       ipcRenderer.invoke(IPC.siteOpenServerWebView, url),
+    probeSolver: (url: string): Promise<LocalSolverProbe> =>
+      ipcRenderer.invoke(IPC.siteProbeSolver, url),
   },
   window: {
     getState: (): Promise<WindowState> => ipcRenderer.invoke(IPC.windowGetState),

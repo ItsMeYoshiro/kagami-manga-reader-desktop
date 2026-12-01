@@ -6,6 +6,7 @@ export const SITE_PROTECTION_QUERY = gql`
     settings {
       flareSolverrEnabled
       flareSolverrUrl
+      kcefEnabled
     }
   }
 `
