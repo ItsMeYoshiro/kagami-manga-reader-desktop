@@ -3580,13 +3580,6 @@ export type EnqueueDownloadMutationVariables = Exact<{
 
 export type EnqueueDownloadMutation = { enqueueChapterDownload: { downloadStatus: { state: DownloaderState } } | null };
 
-export type EnqueueDownloadsMutationVariables = Exact<{
-  ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
-}>;
-
-
-export type EnqueueDownloadsMutation = { enqueueChapterDownloads: { downloadStatus: { state: DownloaderState } } | null };
-
 export type DequeueDownloadsMutationVariables = Exact<{
   ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
 }>;
