@@ -237,6 +237,21 @@ export const ptBR = {
   'categories.empty.title': 'Nada nesta categoria',
   'categories.empty.body': 'Abra um título da biblioteca para colocá-lo aqui.',
 
+  // --- source migration -------------------------------------------------------
+  'migration.open': 'Trocar de fonte…',
+  'migration.hint': 'Procura este título nas outras fontes instaladas do mesmo idioma. Escolha uma edição para ver quantos capítulos têm par seguro antes de copiar.',
+  'migration.find': 'Procurar em outras fontes',
+  'migration.searching': 'Procurando…',
+  'migration.cancel': 'Fechar',
+  'migration.failedSources': '{n} fontes não responderam.',
+  'migration.noCandidates': 'Nenhum título correspondente encontrado.',
+  'migration.loading': 'Carregando os capítulos…',
+  'migration.missing': 'Não foi possível carregar o título escolhido.',
+  'migration.matchCount': '{matches} de {total} capítulos com progresso têm par seguro nesta fonte.',
+  'migration.copy': 'Adicionar à biblioteca e copiar o progresso',
+  'migration.copying': 'Copiando o progresso…',
+  'migration.safe': 'O título original continua na biblioteca, intacto; remova-o depois se quiser. Capítulos sem par são ignorados, e as categorias são copiadas.',
+
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'Backup e restauração…',
   'backup.menuHint': 'Exporta ou restaura a biblioteca num arquivo .tachibk, o mesmo formato do Mihon e do Suwayomi.',

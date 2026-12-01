@@ -5,6 +5,7 @@ import { assetUrl, request } from '@/lib/gql/client'
 import { statusLabel } from '@/lib/format'
 import { ChapterList } from '@/components/ChapterList'
 import { MangaCategories } from '@/components/MangaCategories'
+import { SourceMigration } from '@/components/SourceMigration'
 import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
 import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
@@ -174,10 +175,13 @@ export function MangaDetail(): React.ReactNode {
 
               {/* Shelves are part of the library: a title outside it has none. */}
               {manga.inLibrary ? (
-                <MangaCategories
-                  mangaId={mangaId}
-                  assigned={manga.categories.nodes.map((c) => c.id)}
-                />
+                <>
+                  <MangaCategories
+                    mangaId={mangaId}
+                    assigned={manga.categories.nodes.map((c) => c.id)}
+                  />
+                  <SourceMigration manga={manga} />
+                </>
               ) : null}
 
               {manga.description ? (

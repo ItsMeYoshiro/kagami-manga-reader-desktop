@@ -193,6 +193,21 @@ export const ar: Dictionary = {
   'categories.empty.title': 'لا شيء في هذا التصنيف',
   'categories.empty.body': 'افتح عنوانًا من مكتبتك لإضافته هنا.',
 
+  // --- source migration -------------------------------------------------------
+  'migration.open': 'تغيير المصدر…',
+  'migration.hint': 'يبحث عن هذا العنوان في المصادر الأخرى المثبّتة بنفس اللغة. اختر طبعة لترى عدد الفصول المتطابقة بأمان قبل النسخ.',
+  'migration.find': 'البحث في مصادر أخرى',
+  'migration.searching': 'جارٍ البحث…',
+  'migration.cancel': 'إغلاق',
+  'migration.failedSources': 'لم تستجب {n} مصادر.',
+  'migration.noCandidates': 'لم يُعثر على عنوان مطابق.',
+  'migration.loading': 'جارٍ تحميل الفصول…',
+  'migration.missing': 'تعذّر تحميل العنوان المختار.',
+  'migration.matchCount': '{matches} من {total} فصلًا فيها تقدم تتطابق بأمان في هذا المصدر.',
+  'migration.copy': 'إضافة إلى المكتبة ونسخ التقدم',
+  'migration.copying': 'جارٍ نسخ التقدم…',
+  'migration.safe': 'يبقى العنوان الأصلي في المكتبة كما هو، ويمكنك حذفه لاحقًا. تُتخطّى الفصول غير المتطابقة وتُنسخ التصنيفات.',
+
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'النسخ الاحتياطي والاستعادة…',
   'backup.menuHint': 'صدّر المكتبة أو استعدها من ملف ‎.tachibk، وهو الصيغة نفسها التي يستخدمها Mihon وSuwayomi.',
