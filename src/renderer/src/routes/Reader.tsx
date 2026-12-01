@@ -62,8 +62,10 @@ export function Reader(): React.ReactNode {
   }, [mangaId])
 
   const auto = longStrip === true && !overridden
+  // A reader already scrolling vertically keeps their mode (endless stays
+  // endless); only paged reading is switched, and the fit always goes to width.
   const view: ReaderSettings = auto
-    ? { ...settings, mode: 'continuous', fit: 'width' }
+    ? { ...settings, mode: isPaged(settings.mode) ? 'continuous' : settings.mode, fit: 'width' }
     : settings
 
   const override = useCallback(
