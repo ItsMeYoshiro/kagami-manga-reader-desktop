@@ -1,5 +1,6 @@
 import { BrowserWindow, clipboard, net, shell } from 'electron'
 import type { LocalSolverProbe } from '../shared/types'
+import { webViewEntryUrl } from './webview-url'
 
 export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
 
@@ -106,13 +107,13 @@ export async function openServerVerification(raw: string, serverBaseUrl: string)
   if (backend.protocol !== 'http:' || backend.hostname !== '127.0.0.1') {
     throw new Error('The verification WebView must use the local Suwayomi server.')
   }
-  // The built-in WebView asks for a URL. Copy it so the user can paste it
-  // there, without injecting script into that privileged server page.
+  // Supply the source in Suwayomi's documented #URL entry path; the clipboard
+  // is merely a fallback if an older bundled WebView does not prefill it.
   clipboard.writeText(url.toString())
   const window = guardedWindow(backend.origin)
   window.setTitle('Kagami — Suwayomi WebView (site URL copied)')
   try {
-    await window.loadURL(new URL('/api/v1/webview', backend).toString())
+    await window.loadURL(webViewEntryUrl(backend.origin, url))
     await new Promise<void>((resolve) => {
       window.once('closed', resolve)
     })
