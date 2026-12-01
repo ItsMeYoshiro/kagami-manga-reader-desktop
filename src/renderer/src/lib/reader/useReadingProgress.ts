@@ -3,11 +3,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
 import type { SaveProgressMutation } from '@/lib/gql/generated/graphql'
+import { createProgressQueue } from './progressQueue'
 
 /** How long to wait before writing, so we do not save on every page turn. */
 const DEBOUNCE_MS = 800
 
 type Progress = { id: number; lastPageRead: number; isRead: boolean | null }
+const enqueue = createProgressQueue<Progress>()
+export function saveReadingProgress(vars: Progress): Promise<SaveProgressMutation> {
+  return enqueue(vars, (value) => request<SaveProgressMutation>(SAVE_PROGRESS_MUTATION, value))
+}
 
 /**
  * Persists reading position for the open chapter.
@@ -33,7 +38,7 @@ export function useReadingProgress(
   const qc = useQueryClient()
 
   const save = useMutation({
-    mutationFn: (vars: Progress) => request<SaveProgressMutation>(SAVE_PROGRESS_MUTATION, vars),
+    mutationFn: saveReadingProgress,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
       void qc.invalidateQueries({ queryKey: ['library'] })
@@ -49,7 +54,7 @@ export function useReadingProgress(
     // Endless reading changes the active chapter without unmounting Reader.
     // Flush the previous chapter before replacing its pending position.
     if (pending.current && pending.current.id !== chapterId) {
-      void request(SAVE_PROGRESS_MUTATION, pending.current).then(() => {
+      void saveReadingProgress(pending.current).then(() => {
         void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
         void qc.invalidateQueries({ queryKey: ['library'] })
       }).catch(() => {
@@ -77,8 +82,9 @@ export function useReadingProgress(
     return () => {
       if (timer.current) clearTimeout(timer.current)
       const p = pending.current
+      pending.current = null
       if (p) {
-        void request(SAVE_PROGRESS_MUTATION, p).catch(() => {
+        void saveReadingProgress(p).catch(() => {
           /* leaving the reader: there is no UI left to report a write failure */
         })
       }

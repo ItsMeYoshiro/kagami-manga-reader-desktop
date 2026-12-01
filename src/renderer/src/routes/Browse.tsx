@@ -222,6 +222,8 @@ export function Browse(): React.ReactNode {
         ) : null}
         {sources.isLoading ? (
           <p className="p-6 text-[13px] text-txt3">{t('browse.loadingSources')}</p>
+        ) : sources.isError ? (
+          <EmptyState title={String(sources.error)} action={<Button onClick={() => void sources.refetch()}>{t('gate.retry')}</Button>} />
         ) : remote.length === 0 ? (
           <EmptyState
             title={t('browse.noSources.title')}

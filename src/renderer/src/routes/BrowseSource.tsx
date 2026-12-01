@@ -79,7 +79,7 @@ export function BrowseSource(): React.ReactNode {
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = list
   useEffect(() => {
     const el = sentinel.current
-    if (!el || !hasNextPage) return
+    if (!el || !hasNextPage || list.isFetchNextPageError) return
     const obs = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && !isFetchingNextPage) void fetchNextPage()
@@ -89,7 +89,7 @@ export function BrowseSource(): React.ReactNode {
     )
     obs.observe(el)
     return () => obs.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, list.isFetchNextPageError])
 
   return (
     <div className="flex h-full flex-col">
@@ -155,8 +155,8 @@ export function BrowseSource(): React.ReactNode {
       </TopBar>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {list.isError ? (
-          <ErrorNote>{(list.error as Error).message}</ErrorNote>
+        {list.isError && items.length === 0 ? (
+          <><ErrorNote>{(list.error as Error).message}</ErrorNote><Button className="mx-6" onClick={() => void list.refetch()}>{t('gate.retry')}</Button></>
         ) : list.isPending ? (
           <p className="p-6 text-[13px] text-txt3">{t('catalog.loading')}</p>
         ) : items.length === 0 ? (
@@ -170,6 +170,8 @@ export function BrowseSource(): React.ReactNode {
             <div ref={sentinel} className="h-px" />
             {isFetchingNextPage ? (
               <p className="px-6 pb-6 text-center text-xs text-txt3">{t('catalog.loadingMore')}</p>
+            ) : list.isFetchNextPageError ? (
+              <div className="p-4 text-center"><ErrorNote>{String(list.error)}</ErrorNote><Button onClick={() => void fetchNextPage()}>{t('gate.retry')}</Button></div>
             ) : !hasNextPage ? (
               <p className="px-6 pb-6 text-center text-xs text-txt3">{t('catalog.end')}</p>
             ) : null}

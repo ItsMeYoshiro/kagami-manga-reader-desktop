@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { request } from '@/lib/gql/client'
-import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
 import { useChapterNav } from '@/lib/reader/useChapterNav'
 import { usePreload } from '@/lib/reader/usePreload'
-import { useReadingProgress } from '@/lib/reader/useReadingProgress'
+import { saveReadingProgress, useReadingProgress } from '@/lib/reader/useReadingProgress'
 import { useLongStrip } from '@/lib/reader/useLongStrip'
 import {
   FIT_KEY,
@@ -173,7 +171,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
   }, [progressReady, continuous, pages.length, id, index, onAnchor])
 
   const onComplete = useCallback(async (chapterId: number, count: number): Promise<void> => {
-    await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
+    await saveReadingProgress({ id: chapterId, lastPageRead: count - 1, isRead: true })
     await Promise.all([
       qc.invalidateQueries({ queryKey: ['manga', Number(mangaId)] }),
       qc.invalidateQueries({ queryKey: ['library'] }),

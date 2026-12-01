@@ -26,7 +26,9 @@ export function ServerGate({ children }: { children: ReactNode }): ReactNode {
 
   useEffect(() => {
     let alive = true
-    void platform.getServerStatus().then((s) => alive && setStatus(s))
+    void platform.getServerStatus().then((s) => alive && setStatus(s)).catch((cause) => {
+      if (alive) setStatus({ phase: 'failed', baseUrl: '', errorDetail: String(cause) })
+    })
     const off = platform.onServerStatusChanged(setStatus)
     return () => {
       alive = false
@@ -67,7 +69,7 @@ export function ServerGate({ children }: { children: ReactNode }): ReactNode {
             <p className="mt-5 text-[13px] leading-relaxed text-danger">
               {t(key, { detail: status.errorDetail ?? '' })}
             </p>
-            <Button tone="neutral" className="mt-5" onClick={() => void platform.restartServer()}>
+            <Button tone="neutral" className="mt-5" onClick={() => void platform.restartServer().catch((cause) => setStatus({ phase: 'failed', baseUrl: '', errorDetail: String(cause) }))}>
               {t('gate.retry')}
             </Button>
           </>

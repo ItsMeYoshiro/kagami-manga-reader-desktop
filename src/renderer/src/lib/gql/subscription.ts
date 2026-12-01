@@ -38,6 +38,9 @@ export function subscribe<T>(
   handlers: { onData: (data: T) => void; onReset?: () => void; onError?: (e: unknown) => void },
 ): () => void {
   const c = getSubscriptionClient()
+  // graphql-ws transparently reconnects; the operation's error callback is
+  // not invoked for every transient socket close.
+  const offClosed = c.on('closed', () => handlers.onReset?.())
   const dispose = c.subscribe<T>(
     { query, variables },
     {
@@ -51,5 +54,5 @@ export function subscribe<T>(
       complete: () => handlers.onReset?.(),
     },
   )
-  return dispose
+  return () => { offClosed(); dispose() }
 }

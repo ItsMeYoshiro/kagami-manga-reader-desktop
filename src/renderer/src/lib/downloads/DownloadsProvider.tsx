@@ -48,10 +48,21 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
   const hasSnapshot = useRef(false)
 
   useEffect(() => {
+    let alive = true
+    let generation = 0
     const reload = async (): Promise<void> => {
-      const r = await request<DownloadStatusQuery>(DOWNLOAD_STATUS_QUERY)
-      setQueue(r.downloadStatus?.queue ?? [])
-      setDownloaderRunning(r.downloadStatus?.state === 'STARTED')
+      const current = ++generation
+      try {
+        const r = await request<DownloadStatusQuery>(DOWNLOAD_STATUS_QUERY)
+        if (!alive || current !== generation) return
+        hasSnapshot.current = true
+        setQueue(r.downloadStatus?.queue ?? [])
+        setDownloaderRunning(r.downloadStatus?.state === 'STARTED')
+      } catch {
+        if (!alive || current !== generation) return
+        hasSnapshot.current = false
+        setConnected(false)
+      }
     }
 
     const unsubscribe = subscribe<DownloadStatusChangedSubscription>(
@@ -59,6 +70,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
       { maxUpdates: MAX_UPDATES },
       {
         onReset: () => {
+          generation++
           hasSnapshot.current = false
           setConnected(false)
         },
@@ -76,8 +88,10 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
           }
 
           if (!hasSnapshot.current) {
+            if (!d.initial) { void reload(); return }
+            generation++
             hasSnapshot.current = true
-            setQueue(d.initial ?? [])
+            setQueue(d.initial)
             return
           }
 
@@ -113,7 +127,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
       },
     )
 
-    return unsubscribe
+    return () => { alive = false; generation++; unsubscribe() }
   }, [qc])
 
   const value = useMemo<Downloads>(

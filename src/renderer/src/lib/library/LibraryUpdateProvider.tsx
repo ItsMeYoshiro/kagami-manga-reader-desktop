@@ -50,7 +50,8 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
     let alive = true
 
     const loadTimestamp = async (): Promise<void> => {
-      const r = await request<LibraryUpdateStatusQuery>(LIBRARY_UPDATE_STATUS_QUERY)
+      let r: LibraryUpdateStatusQuery
+      try { r = await request<LibraryUpdateStatusQuery>(LIBRARY_UPDATE_STATUS_QUERY) } catch { return }
       if (!alive) return
       const jobs = r.libraryUpdateStatus?.jobsInfo
       setState((s) => ({
