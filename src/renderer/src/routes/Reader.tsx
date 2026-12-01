@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { request } from '@/lib/gql/client'
+import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
+import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
 import { useChapterNav } from '@/lib/reader/useChapterNav'
 import { usePreload } from '@/lib/reader/usePreload'
@@ -21,6 +25,7 @@ import {
 } from '@/lib/reader/settings'
 import { PagedView } from '@/components/reader/PagedView'
 import { ContinuousView } from '@/components/reader/ContinuousView'
+import { EndlessView, type ReadingPosition } from '@/components/reader/EndlessView'
 import { IconButton } from '@/components/ui'
 import { BackIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
@@ -32,14 +37,15 @@ const CONTROL =
 export function Reader(): React.ReactNode {
   const { mangaId, chapterId } = useParams<{ mangaId: string; chapterId: string }>()
   const id = Number(chapterId)
+  const manga = Number(mangaId)
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
 
   const { chapter, pages, index, setIndex, isLoading, error } = useChapterPages(id)
 
   usePreload(pages, index)
-  useReadingProgress(Number(mangaId), id, index, pages.length)
 
   // --- Long-strip chapters -------------------------------------------------
 
@@ -72,11 +78,54 @@ export function Reader(): React.ReactNode {
   // the moment the reader leaned in on something.
   const setZoom = useCallback((zoom: number) => setSettings({ zoom }), [setSettings])
 
+  // --- Endless reading -----------------------------------------------------
+
+  // The endless view runs on into later chapters without changing the route,
+  // so the chapter on screen is whatever it last reported, not `id`.
+  const endless = view.mode === 'endless'
+  const [position, setPosition] = useState<ReadingPosition | null>(null)
+  useEffect(() => setPosition(null), [id])
+  const onPosition = useCallback((next: ReadingPosition) => {
+    setPosition((old) =>
+      old && old.id === next.id && old.index === next.index && old.count === next.count ? old : next,
+    )
+  }, [])
+  const active = endless && position ? position : { id, index, count: pages.length }
+
+  useReadingProgress(manga, active.id, active.index, active.count, !endless)
+
+  const onComplete = useCallback(
+    async (chapterId: number, count: number): Promise<void> => {
+      await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
+      void qc.invalidateQueries({ queryKey: ['manga', manga] })
+      void qc.invalidateQueries({ queryKey: ['library'] })
+    },
+    [qc, manga],
+  )
+
+  // Where the endless view opens. Read off the chapter rather than `index`:
+  // useChapterPages applies the saved page in an effect, and that runs after
+  // the child's, so the view would already have restored to page one. The
+  // local anchor only refines a position the server agrees with.
+  const savedPage =
+    chapter && chapter.lastPageRead > 0 && chapter.lastPageRead < pages.length
+      ? chapter.lastPageRead
+      : 0
+  const anchor = useMemo(() => {
+    const stored = readAnchor(manga, id)
+    return stored && stored.page === savedPage ? stored : null
+  }, [manga, id, savedPage])
+  const onAnchor = useCallback(
+    (chapterId: number, page: number, ratio: number) => saveAnchor(manga, chapterId, page, ratio),
+    [manga],
+  )
+
   // --- Navigation ----------------------------------------------------------
 
   const { prevChapter, nextChapter, goChapter, nextPage, prevPage } = useChapterNav({
     mangaId,
-    id,
+    // The footer's chapter buttons move from the chapter being read.
+    id: active.id,
     chapter,
     pageCount: pages.length,
     setIndex,
@@ -93,6 +142,14 @@ export function Reader(): React.ReactNode {
       if (e.ctrlKey && e.key === '0') {
         e.preventDefault()
         setZoom(1)
+        return
+      }
+
+      // The endless view has no page cursor to move: turning "pages" there
+      // would walk the route's chapter to its end and jump to the next one.
+      // Space is left to scroll the view natively.
+      if (view.mode === 'endless') {
+        if (e.key === 'Escape') navigate(`/manga/${mangaId}`)
         return
       }
 
@@ -143,6 +200,19 @@ export function Reader(): React.ReactNode {
     return <div className="grid h-full place-items-center text-[13px] text-txt3">{t('reader.noPages')}</div>
   }
 
+  const siblings = chapter?.manga.chapters.nodes ?? []
+  const activeName =
+    active.id === id ? chapter?.name : siblings.find((s) => s.id === active.id)?.name
+
+  const changeMode = (mode: ReadingMode): void => {
+    override({ mode })
+    // Leaving the endless view several chapters on: the other views show one
+    // chapter, and it should be the one being read, not the one opened.
+    if (endless && mode !== 'endless' && active.id !== id) {
+      goChapter({ id: active.id })
+    }
+  }
+
   return (
     <div className="flex h-full flex-col bg-black">
       <header className="relative flex shrink-0 items-center gap-2 bg-black/85 px-3 py-1.5 backdrop-blur">
@@ -150,13 +220,13 @@ export function Reader(): React.ReactNode {
           <BackIcon />
         </IconButton>
 
-        <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={chapter?.name}>
-          {chapter?.name}
+        <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={activeName}>
+          {activeName}
         </span>
 
         <select
           value={view.mode}
-          onChange={(e) => override({ mode: e.target.value as ReadingMode })}
+          onChange={(e) => changeMode(e.target.value as ReadingMode)}
           title={auto ? t('reader.autoLongStrip') : undefined}
           className={CONTROL}
         >
@@ -207,13 +277,13 @@ export function Reader(): React.ReactNode {
         )}
 
         <span className="tnum w-20 shrink-0 text-end text-xs text-txt2">
-          {index + 1} / {pages.length}
+          {active.index + 1} / {active.count}
         </span>
 
         {/* Where I am in the chapter, without taking a row of its own. */}
         <div
           className="absolute inset-x-0 bottom-0 h-px bg-accent transition-[width]"
-          style={{ width: `${((index + 1) / pages.length) * 100}%` }}
+          style={{ width: `${((active.index + 1) / Math.max(1, active.count)) * 100}%` }}
           aria-hidden="true"
         />
       </header>
@@ -230,6 +300,28 @@ export function Reader(): React.ReactNode {
             onZoom={setZoom}
             onPrev={prevPage}
             onNext={nextPage}
+          />
+        ) : endless ? (
+          // Keyed by the route's chapter: a jump from the footer starts a new
+          // run of chapters instead of splicing into the current one.
+          <EndlessView
+            key={id}
+            first={{
+              id,
+              name: chapter?.name ?? '',
+              sourceOrder: siblings.find((s) => s.id === id)?.sourceOrder ?? 0,
+              pages,
+            }}
+            siblings={siblings}
+            restoredIndex={savedPage}
+            restoredAnchor={anchor}
+            fit={view.fit}
+            maxWidth={view.maxWidth}
+            zoom={view.zoom}
+            onZoom={setZoom}
+            onPosition={onPosition}
+            onComplete={onComplete}
+            onAnchor={onAnchor}
           />
         ) : (
           <ContinuousView

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Key } from '@/lib/i18n'
 
-export type ReadingMode = 'paged-ltr' | 'paged-rtl' | 'continuous'
+export type ReadingMode = 'paged-ltr' | 'paged-rtl' | 'continuous' | 'endless'
 export type FitMode = 'width' | 'height' | 'original'
 /** Width cap for the "width" fit. Numeric values are pixels. */
 export type MaxWidth = 'natural' | '800' | '1000' | '1200' | '1400' | 'full'
@@ -30,7 +30,7 @@ export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM
  * and must not change with the language, so a label here is only the
  * translation key that goes with the value.
  */
-export const MODES: ReadingMode[] = ['paged-rtl', 'paged-ltr', 'continuous']
+export const MODES: ReadingMode[] = ['paged-rtl', 'paged-ltr', 'continuous', 'endless']
 export const FITS: FitMode[] = ['width', 'height', 'original']
 export const MAX_WIDTHS: MaxWidth[] = ['natural', '800', '1000', '1200', '1400', 'full']
 
@@ -38,6 +38,7 @@ export const MODE_KEY: Record<ReadingMode, Key> = {
   'paged-rtl': 'reader.mode.paged-rtl',
   'paged-ltr': 'reader.mode.paged-ltr',
   continuous: 'reader.mode.continuous',
+  endless: 'reader.mode.endless',
 }
 
 export const FIT_KEY: Record<FitMode, Key> = {

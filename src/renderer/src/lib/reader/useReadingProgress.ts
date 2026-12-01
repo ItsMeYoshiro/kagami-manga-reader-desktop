@@ -28,6 +28,12 @@ export function useReadingProgress(
   chapterId: number,
   index: number,
   pageCount: number,
+  /**
+   * Whether reaching the last page counts as finishing the chapter. The
+   * endless view says no: a long last page reaches the centre line well before
+   * it has been read, so it reports completion itself, by scrolling past.
+   */
+  markLastPageRead = true,
 ): void {
   const qc = useQueryClient()
 
@@ -45,10 +51,13 @@ export function useReadingProgress(
 
   useEffect(() => {
     if (pageCount === 0 || !Number.isFinite(chapterId)) return
+    // The endless view moves to another chapter without unmounting: write the
+    // previous chapter's position now, or the debounce below would replace it.
+    if (pending.current && pending.current.id !== chapterId) persist(pending.current)
     pending.current = {
       id: chapterId,
       lastPageRead: index,
-      isRead: index >= pageCount - 1 ? true : null,
+      isRead: markLastPageRead && index >= pageCount - 1 ? true : null,
     }
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
@@ -58,7 +67,7 @@ export function useReadingProgress(
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [index, pageCount, chapterId, persist])
+  }, [index, pageCount, chapterId, markLastPageRead, persist])
 
   useEffect(() => {
     return () => {
