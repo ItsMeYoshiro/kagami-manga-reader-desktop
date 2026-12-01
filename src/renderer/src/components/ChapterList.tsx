@@ -65,11 +65,11 @@ export function ChapterList({
         return (
           <li
             key={c.id}
-            className="group flex items-center gap-2 pr-4 transition hover:bg-raised/70"
+            className="group flex items-center gap-2 pe-4 transition hover:bg-raised/70"
           >
             <button
               onClick={() => navigate(`/manga/${mangaId}/chapter/${c.id}`)}
-              className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-6 text-left"
+              className="flex min-w-0 flex-1 items-center gap-3 py-2.5 ps-6 text-start"
             >
               {/* The dot is the only "new" signal in the list; a read chapter
                   gets no mark at all, it just loses the emphasis on its text. */}
@@ -106,7 +106,7 @@ export function ChapterList({
             </button>
 
             {queued ? (
-              <span className="tnum w-16 shrink-0 text-right text-[11px] text-accent">
+              <span className="tnum w-16 shrink-0 text-end text-[11px] text-accent">
                 {queued.state === 'DOWNLOADING'
                   ? `${Math.round((queued.progress ?? 0) * 100)}%`
                   : queued.state === 'ERROR'
@@ -114,7 +114,7 @@ export function ChapterList({
                     : t('downloads.state.QUEUED')}
               </span>
             ) : c.isDownloaded ? (
-              <span className="w-16 shrink-0 text-right text-[11px] text-txt3">
+              <span className="w-16 shrink-0 text-end text-[11px] text-txt3">
                 {t('chapters.downloaded')}
               </span>
             ) : (

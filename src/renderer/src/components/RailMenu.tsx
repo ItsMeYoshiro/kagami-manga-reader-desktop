@@ -60,7 +60,7 @@ export function RailMenu({
           />
           <div
             role="menu"
-            className={`absolute bottom-1 left-full z-50 ml-2 rounded-panel bg-raised p-1.5 shadow-2xl shadow-black/60 ring-1 ring-line ${panelClass}`}
+            className={`absolute bottom-1 start-full z-50 ms-2 rounded-panel bg-raised p-1.5 shadow-2xl shadow-black/60 ring-1 ring-line ${panelClass}`}
           >
             {children(() => setOpen(false))}
           </div>

@@ -21,11 +21,6 @@ html[lang='ar'] {
   --font-sans: 'Segoe UI', Tahoma, Arial, sans-serif;
 }
 
-html[dir='rtl'] .text-left { text-align: right; }
-html[dir='rtl'] .text-right { text-align: left; }
-html[dir='rtl'] .left-0 { left: auto; right: 0; }
-html[dir='rtl'] .right-0 { right: auto; left: 0; }
-
 @theme {
   /* Surfaces: warm, faintly violet graphite on a tonal ladder. Separation
      comes from tone rather than borders — covers already bring far too much
@@ -106,12 +101,16 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
+/* Upstream cf5f0ef: resets belong in the base layer so Tailwind's
+   text-size, weight and color utilities win on form controls. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 button:not(:disabled) {

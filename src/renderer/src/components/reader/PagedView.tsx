@@ -53,6 +53,7 @@ export function PagedView({
   return (
     <div
       ref={scrollRef}
+      dir="ltr"
       // The height fit needs no scrolling by definition -- until zoom takes
       // the page past the viewport, and then hiding the overflow would put the
       // zoomed-in part out of reach.

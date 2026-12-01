@@ -241,7 +241,8 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (ocrOpen) { if (e.key === 'Escape') { e.preventDefault(); setOcrOpen(false) }; return }
-      if (e.key === 'F11') {
+      // Electron's native View menu already handles F11. Avoid toggling twice.
+      if (!platform.isDesktop && e.key === 'F11') {
         e.preventDefault()
         setFullScreen(!windowState.fullScreen)
         return

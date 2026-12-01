@@ -87,7 +87,7 @@ export function ExtensionRow({
         {navigable ? (
           <button
             onClick={() => onOpenCatalog(ext.pkgName)}
-            className="group flex min-w-0 flex-1 items-center gap-3 text-left"
+            className="group flex min-w-0 flex-1 items-center gap-3 text-start"
             title={many ? t('ext.chooseLanguageHint') : t('ext.openCatalogHint')}
           >
             {identity}
@@ -121,7 +121,7 @@ export function ExtensionRow({
       {expanded && many ? (
         // 61 languages in MangaDex's case: its own scroll so the list does not
         // push the following extensions off screen.
-        <div className="mt-3 max-h-56 overflow-y-auto pl-13">
+        <div className="mt-3 max-h-56 overflow-y-auto ps-13">
           <div className="flex flex-wrap gap-1.5">
             {sources.map((s) => (
               <button

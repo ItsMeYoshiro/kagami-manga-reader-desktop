@@ -64,7 +64,7 @@ export function UpdateFilters(): React.ReactNode {
             onClick={() => setOpen(false)}
             className="fixed inset-0 z-10 cursor-default"
           />
-          <div className="absolute right-0 z-20 mt-2 w-76 rounded-panel bg-raised p-3 shadow-2xl shadow-black/60 ring-1 ring-line">
+          <div className="absolute end-0 z-20 mt-2 w-76 rounded-panel bg-raised p-3 shadow-2xl shadow-black/60 ring-1 ring-line">
             <p className="mb-2 px-2 text-[11px] text-txt3">{t('filters.intro')}</p>
             {FILTERS.map((f) => (
               <label

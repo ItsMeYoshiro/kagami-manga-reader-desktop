@@ -34,8 +34,11 @@ function windowState(): WindowState {
   return { maximized: window.isMaximized(), fullScreen: window.isFullScreen() }
 }
 
-function sendWindowState(): void {
-  if (!quitting) sendStatus(IPC.windowStateChanged, windowState())
+function sendWindowState(fullScreen?: boolean): void {
+  if (quitting) return
+  const state = windowState()
+  if (fullScreen !== undefined) state.fullScreen = fullScreen
+  sendStatus(IPC.windowStateChanged, state)
 }
 
 function createWindow(): void {
@@ -73,11 +76,13 @@ function createWindow(): void {
   window.on('ready-to-show', () => {
     if (!quitting && !window.isDestroyed()) window.show()
   })
-  mainWindow.on('maximize', sendWindowState)
-  mainWindow.on('unmaximize', sendWindowState)
-  mainWindow.on('enter-full-screen', sendWindowState)
-  mainWindow.on('leave-full-screen', sendWindowState)
-  mainWindow.on('restore', sendWindowState)
+  window.on('maximize', () => sendWindowState())
+  window.on('unmaximize', () => sendWindowState())
+  // Windows can still report the old state inside these callbacks.
+  // Upstream c51d60f: report the state named by the event instead.
+  window.on('enter-full-screen', () => sendWindowState(true))
+  window.on('leave-full-screen', () => sendWindowState(false))
+  window.on('restore', () => sendWindowState())
 
   // External links go to the system browser, never inside the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -127,8 +132,9 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.windowGetState, () => windowState())
     ipcMain.handle(IPC.windowSetFullScreen, (_event, enabled: boolean) => {
       if (typeof enabled !== 'boolean') throw new Error('Invalid fullscreen state')
-      if (!quitting && mainWindow && !mainWindow.isDestroyed()) mainWindow.setFullScreen(enabled)
-      return windowState()
+      if (quitting || !mainWindow || mainWindow.isDestroyed()) return windowState()
+      mainWindow.setFullScreen(enabled)
+      return { ...windowState(), fullScreen: enabled }
     })
 
     server.on('status', (status: ServerStatus) => {

@@ -33,7 +33,7 @@ export function LanguagePicker(): React.ReactNode {
               setLanguage(l.code)
               close()
             }}
-            className={`flex w-full items-center gap-2 rounded-card px-3 py-2 text-left text-[13px] transition ${
+            className={`flex w-full items-center gap-2 rounded-card px-3 py-2 text-start text-[13px] transition ${
               l.code === language
                 ? 'bg-accent/15 text-accent'
                 : 'text-txt2 hover:bg-raised2 hover:text-txt'
