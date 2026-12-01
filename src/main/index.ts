@@ -3,6 +3,8 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { ServerManager } from './server/manager'
 import { checkForUpdate } from './update'
 import { IPC, type ServerStatus } from '../shared/types'
+import { openSiteBrowser, openServerVerification } from './site-verification'
+import type { UserAgentProfile } from '../shared/types'
 
 const server = new ServerManager()
 let mainWindow: BrowserWindow | null = null
@@ -72,6 +74,12 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.serverGetStatus, () => server.getStatus())
     ipcMain.handle(IPC.serverRestart, () => server.restart())
     ipcMain.handle(IPC.updateCheck, () => checkForUpdate())
+    ipcMain.handle(IPC.siteOpenBrowser, (_event, url: string, profile: UserAgentProfile) =>
+      openSiteBrowser(url, profile),
+    )
+    ipcMain.handle(IPC.siteOpenServerWebView, (_event, url: string) =>
+      openServerVerification(url, server.getStatus().baseUrl),
+    )
 
     server.on('status', (status: ServerStatus) => {
       mainWindow?.webContents.send(IPC.serverStatusChanged, status)

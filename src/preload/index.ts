@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ServerStatus, type UpdateInfo } from '../shared/types'
+import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile } from '../shared/types'
 
 /**
  * The only bridge between the renderer and Electron.
@@ -21,6 +21,12 @@ const api = {
   },
   update: {
     check: (): Promise<UpdateInfo> => ipcRenderer.invoke(IPC.updateCheck),
+  },
+  site: {
+    openBrowser: (url: string, profile: UserAgentProfile): Promise<void> =>
+      ipcRenderer.invoke(IPC.siteOpenBrowser, url, profile),
+    openServerWebView: (url: string): Promise<void> =>
+      ipcRenderer.invoke(IPC.siteOpenServerWebView, url),
   },
 }
 

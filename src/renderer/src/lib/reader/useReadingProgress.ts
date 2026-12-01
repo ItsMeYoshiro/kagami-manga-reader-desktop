@@ -28,6 +28,7 @@ export function useReadingProgress(
   chapterId: number,
   index: number,
   pageCount: number,
+  markLastPageRead = true,
 ): void {
   const qc = useQueryClient()
 
@@ -45,10 +46,20 @@ export function useReadingProgress(
 
   useEffect(() => {
     if (pageCount === 0 || !Number.isFinite(chapterId)) return
+    // Endless reading changes the active chapter without unmounting Reader.
+    // Flush the previous chapter before replacing its pending position.
+    if (pending.current && pending.current.id !== chapterId) {
+      void request(SAVE_PROGRESS_MUTATION, pending.current).then(() => {
+        void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
+        void qc.invalidateQueries({ queryKey: ['library'] })
+      }).catch(() => {
+        /* The next autosave will still run; don't disrupt reading. */
+      })
+    }
     pending.current = {
       id: chapterId,
       lastPageRead: index,
-      isRead: index >= pageCount - 1 ? true : null,
+      isRead: markLastPageRead && index >= pageCount - 1 ? true : null,
     }
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
@@ -58,7 +69,7 @@ export function useReadingProgress(
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [index, pageCount, chapterId, persist])
+  }, [index, pageCount, chapterId, markLastPageRead, persist, qc, mangaId])
 
   useEffect(() => {
     return () => {

@@ -67,11 +67,50 @@ The server starts with no sources, but the app handles that: it registers the
 **Keiyoushi** repository on first run, so you only have to open the
 **Extensions** tab and install what you want.
 
+## Arabic UI, extension repositories, and site verification
+
+- Select **العربية** from the language menu (or let Kagami detect the system's
+  Arabic locale). Kagami's controls and navigation use right-to-left layout.
+  Manga descriptions and titles remain in the language supplied by the source.
+- In **Extensions**, paste a trusted repository's HTTPS **index file URL**
+  (`index.pb`, `index.json`, `index.min.json` or `repo.json`). GitHub `blob` and
+  `raw` links to these files are converted to direct download URLs. You can
+  remove custom repositories without uninstalling already installed extensions.
+  Keiyoushi uses its current `repo/index.pb` catalog.
+- On a source's Browse screen, click **Verify site**. The **Suwayomi WebView**
+  opens a browser controlled by the backend for manual sign-in or a human
+  challenge; paste the site URL copied to the clipboard. The optional separate
+  browser maintains persistent cookies and a stable, per-site desktop/mobile
+  user-agent setting, **but it does not share those cookies with Suwayomi**.
+- If you independently run a local FlareSolverr-compatible service, its URL
+  and enable switch are available in the same dialog. Kagami does **not**
+  bundle or launch such a service, and neither service nor WebView guarantees
+  overcoming a website's protections. Use only with sites that permit access.
+
+## Endless reading and automatic progress
+
+The manga detail screen has a floating **Start reading / Continue** button.
+It opens the vertical reader from the most recently unfinished chapter (or
+the first unread one). When the next chapter approaches, Kagami loads it into
+the **same scrolling view**, with an explicit title divider between chapters.
+The current chapter/page and read status are saved to Suwayomi. A chapter is
+marked read after scrolling through its end; returning to the manga detail
+lets you continue from saved progress. The **Endless scroll** reading mode is
+also available from the reader's mode selector. These progress markers are
+not automatic offline downloads; use the download button for that.
+
+**Testing note:** The TypeScript build and translation checks can be run on
+any development machine. End-to-end source login, KCEF WebView, and
+FlareSolverr support require a running Suwayomi bundle on the user's platform;
+some Cloudflare challenges explicitly reject embedded browsers.
+
 ## Working on it
 
 ```bash
 npm run dev        # Vite + Electron with hot reload
 npm run check      # types + GraphQL documents + dictionaries
+npm run test:unit  # repository URL and resume-position logic (no server needed)
+npm run build      # compile Electron + renderer, no server needed
 npm run codegen    # regenerate GraphQL types (needs the server up)
 npm run dist       # build dist/Kagami-<version>-x64.exe
 ```

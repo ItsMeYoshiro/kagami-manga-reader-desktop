@@ -1,6 +1,7 @@
 import type { Dictionary } from './types'
 import { ptBR } from './pt-BR'
 import { en } from './en'
+import { ar } from './ar'
 
 /**
  * The languages this app ships.
@@ -18,6 +19,7 @@ import { en } from './en'
  * "Portuguese" only helps people who already read English.
  */
 export const CATALOG = {
+  ar: { name: 'العربية', dictionary: ar },
   'pt-BR': { name: 'Português (Brasil)', dictionary: ptBR },
   en: { name: 'English', dictionary: en },
 } as const satisfies Record<string, { name: string; dictionary: Dictionary }>

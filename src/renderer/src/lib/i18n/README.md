@@ -1,6 +1,6 @@
 # Adding a language
 
-Kagami ships Portuguese (Brazil) and English. Adding another one is **one new
+Kagami ships Arabic, Portuguese (Brazil) and English. Adding another one is **one new
 file and one new line**.
 
 ## 1. Create the dictionary
@@ -98,10 +98,10 @@ Only Kagami's own interface. These come from elsewhere and stay as they are:
 Dates, language names and alphabetical sorting are *not* dictionary entries —
 they follow the active locale through `Intl`, so they adapt on their own.
 
-## Known limitation: right-to-left
+## Right-to-left languages
 
-The interface is not audited for RTL. A dictionary in Arabic, Hebrew or Persian
-will translate correctly but the layout will stay left-to-right: several
-components use physical `left`/`right` classes rather than logical ones, and
-`document.documentElement.dir` is never set. Making RTL work is a worthwhile
-contribution on its own — it is a layout job, not a translation job.
+Arabic switches `document.documentElement.dir` to `rtl` and Kagami mirrors the
+main layout, menus, and direction-sensitive labels. When adding another RTL
+language, update the `LanguageProvider` direction selection in `index.tsx` and
+check the visual layout: some specialized reader navigation controls still
+use physical page directions on purpose.

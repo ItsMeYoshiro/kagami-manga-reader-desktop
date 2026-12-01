@@ -7,6 +7,7 @@ import { compareText, languageName } from '@/lib/intl'
 import { useLanguage } from '@/lib/i18n'
 import { useRepository } from '@/lib/extensions/RepositoryProvider'
 import { ExtensionRow, type ExtensionAction, type Source } from '@/components/ExtensionRow'
+import { RepositoryManager } from '@/components/RepositoryManager'
 import {
   Button,
   EmptyState,
@@ -208,6 +209,8 @@ export function Extensions(): React.ReactNode {
           </FilterChip>
         ))}
       </div>
+
+      <RepositoryManager />
 
       {action.error ? (
         <ErrorNote>

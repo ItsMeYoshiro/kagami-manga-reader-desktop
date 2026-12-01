@@ -3746,7 +3746,7 @@ export type SaveProgressMutation = { updateChapter: { chapter: { id: number, las
 export type SourcesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SourcesQuery = { sources: { nodes: Array<{ id: string, name: string, displayName: string, lang: string, iconUrl: string, isNsfw: boolean, supportsLatest: boolean, extension: { pkgName: string } }> } };
+export type SourcesQuery = { sources: { nodes: Array<{ id: string, name: string, displayName: string, homeUrl: string | null, lang: string, iconUrl: string, isNsfw: boolean, supportsLatest: boolean, extension: { pkgName: string } }> } };
 
 export type SearchSourceMutationVariables = Exact<{
   source: Scalars['LongString']['input'];

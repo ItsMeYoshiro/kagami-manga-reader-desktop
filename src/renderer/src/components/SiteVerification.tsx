@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import type { UserAgentProfile } from '@shared/types'
+import { platform } from '@/platform'
+import { useT } from '@/lib/i18n'
+import { errorMessage } from '@/lib/format'
+import { ProtectionServiceSettings } from './ProtectionServiceSettings'
+
+const PROFILE_KEY = 'kagami.sites.userAgentProfiles'
+
+function profileFor(url: string): UserAgentProfile {
+  try {
+    const host = new URL(url).hostname
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') as Record<string, string>
+    if (saved[host] === 'mobile' || saved[host] === 'desktop') return saved[host]
+  } catch { /* A site URL or local storage may not be available yet. */ }
+  return 'system'
+}
+
+function rememberProfile(url: string, profile: UserAgentProfile): void {
+  try {
+    const host = new URL(url).hostname
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') as Record<string, string>
+    saved[host] = profile
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(saved))
+  } catch { /* The current session still works without persistence. */ }
+}
+
+export function SiteVerification({ url, onRetry }: { url?: string | null; onRetry?: () => void }): React.ReactNode {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const [address, setAddress] = useState(url ?? '')
+  const [profile, setProfile] = useState<UserAgentProfile>(() => profileFor(url ?? ''))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const checkUrl = (): string => {
+    const parsed = new URL(address.trim())
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      throw new Error(t('site.invalidUrl'))
+    }
+    return parsed.toString()
+  }
+
+  const run = async (mode: 'server' | 'browser'): Promise<void> => {
+    setBusy(true)
+    setError('')
+    try {
+      const site = checkUrl()
+      rememberProfile(site, profile)
+      if (mode === 'server') await platform.openServerWebView(site)
+      else await platform.openSiteBrowser(site, profile)
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setAddress(url ?? '')
+          setProfile(profileFor(url ?? ''))
+          setError('')
+          setOpen(true)
+        }}
+        className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-txt2 transition hover:border-accent hover:text-accent"
+      >
+        {t('site.verify')}
+      </button>
+      {open ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('site.title')}
+            className="w-full max-w-lg rounded-panel border border-line bg-raised p-5 text-start shadow-2xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{t('site.title')}</h2>
+              <button type="button" className="rounded-md px-2 text-txt2 hover:text-txt" onClick={() => setOpen(false)} aria-label={t('site.close')}>✕</button>
+            </div>
+            <p className="mb-3 text-xs leading-relaxed text-txt2">{t('site.explanation')}</p>
+            <label className="mb-1 block text-xs text-txt2" htmlFor="site-address">{t('site.address')}</label>
+            <input
+              id="site-address"
+              dir="ltr"
+              className="mb-3 w-full rounded-lg border border-line bg-bg p-2 text-xs"
+              value={address}
+              onChange={(e) => { setAddress(e.target.value); setProfile(profileFor(e.target.value)) }}
+              placeholder="https://example.org"
+            />
+            <label className="mb-1 block text-xs text-txt2" htmlFor="site-profile">{t('site.userAgent')}</label>
+            <select
+              id="site-profile"
+              className="mb-3 w-full rounded-lg border border-line bg-bg p-2 text-xs"
+              value={profile}
+              onChange={(e) => setProfile(e.target.value as UserAgentProfile)}
+            >
+              <option value="system">{t('site.profile.system')}</option>
+              <option value="desktop">{t('site.profile.desktop')}</option>
+              <option value="mobile">{t('site.profile.mobile')}</option>
+            </select>
+            <p className="mb-3 text-xs leading-relaxed text-txt3">{t('site.profileHint')}</p>
+            <div className="flex flex-wrap gap-2">
+              <button disabled={busy} onClick={() => void run('server')} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50">{t('site.openServer')}</button>
+              <button disabled={busy} onClick={() => void run('browser')} className="rounded-lg border border-line px-3 py-2 text-xs text-txt disabled:opacity-50">{t('site.openBrowser')}</button>
+              {onRetry ? <button disabled={busy} onClick={() => { onRetry(); setOpen(false) }} className="rounded-lg border border-line px-3 py-2 text-xs text-txt">{t('site.retry')}</button> : null}
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-txt3">{t('site.sessionNote')}</p>
+            <ProtectionServiceSettings />
+            {error ? <p role="alert" className="mt-2 text-xs text-danger">{error}</p> : null}
+          </section>
+        </div>
+      ) : null}
+    </>
+  )
+}

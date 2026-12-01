@@ -7,6 +7,7 @@ import { MangaGrid, type MangaCard } from '@/components/MangaGrid'
 import { Button, EmptyState, ErrorNote, IconButton, SearchField, TopBar } from '@/components/ui'
 import { BackIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
+import { SiteVerification } from '@/components/SiteVerification'
 import type { SearchSourceMutation } from '@/lib/gql/generated/graphql'
 import {
   SEARCH_SOURCE_MUTATION,
@@ -118,6 +119,8 @@ export function BrowseSource(): React.ReactNode {
         >
           {source?.displayName ?? t('catalog.source')}
         </h1>
+
+        <SiteVerification url={source?.homeUrl} onRetry={() => void list.refetch()} />
 
         <form
           className="flex flex-1 gap-2"

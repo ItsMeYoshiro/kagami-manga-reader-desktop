@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { request } from '@/lib/gql/client'
+import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
 import { useChapterNav } from '@/lib/reader/useChapterNav'
 import { usePreload } from '@/lib/reader/usePreload'
@@ -20,7 +23,7 @@ import {
   type ReadingMode,
 } from '@/lib/reader/settings'
 import { PagedView } from '@/components/reader/PagedView'
-import { ContinuousView } from '@/components/reader/ContinuousView'
+import { EndlessView, type ReadingPosition } from '@/components/reader/EndlessView'
 import { IconButton } from '@/components/ui'
 import { BackIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
@@ -33,13 +36,19 @@ export function Reader(): React.ReactNode {
   const { mangaId, chapterId } = useParams<{ mangaId: string; chapterId: string }>()
   const id = Number(chapterId)
   const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [params, setParams] = useSearchParams()
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
 
   const { chapter, pages, index, setIndex, isLoading, error } = useChapterPages(id)
 
   usePreload(pages, index)
-  useReadingProgress(Number(mangaId), id, index, pages.length)
+  const [position, setPosition] = useState<ReadingPosition>({ id, index: 0, count: 0 })
+  useEffect(() => { setPosition({ id, index: 0, count: 0 }) }, [id])
+  const onPosition = useCallback((next: ReadingPosition) => {
+    setPosition((old) => old.id === next.id && old.index === next.index && old.count === next.count ? old : next)
+  }, [])
 
   // --- Long-strip chapters -------------------------------------------------
 
@@ -54,16 +63,37 @@ export function Reader(): React.ReactNode {
   }, [mangaId])
 
   const auto = longStrip === true && !overridden
-  const view: ReaderSettings = auto
+  const flow = params.get('flow') === '1'
+  const view: ReaderSettings = flow
     ? { ...settings, mode: 'continuous', fit: 'width' }
-    : settings
+    : auto ? { ...settings, mode: 'continuous', fit: 'width' } : settings
+
+  const continuous = view.mode === 'continuous'
+  const active = continuous && position.id !== id ? position : {
+    id, index: continuous && position.count ? position.index : index,
+    count: continuous && position.count ? position.count : pages.length,
+  }
+  useReadingProgress(Number(mangaId), active.id, active.index, active.count, !continuous)
+
+  const onComplete = useCallback(async (chapterId: number, count: number): Promise<void> => {
+    await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['manga', Number(mangaId)] }),
+      qc.invalidateQueries({ queryKey: ['library'] }),
+    ])
+  }, [qc, mangaId])
 
   const override = useCallback(
     (patch: Partial<ReaderSettings>) => {
       setOverridden(true)
       setSettings(patch)
+      if (patch.mode && flow) {
+        const next = new URLSearchParams(params)
+        next.delete('flow')
+        setParams(next, { replace: true })
+      }
     },
-    [setSettings],
+    [setSettings, flow, params, setParams],
   )
 
   // Zoom goes straight to the settings, never through `override`: magnifying a
@@ -82,6 +112,9 @@ export function Reader(): React.ReactNode {
     setIndex,
   })
 
+  const siblings = chapter?.manga.chapters.nodes ?? []
+  const activeName = active.id === id ? chapter?.name : siblings.find((s) => s.id === active.id)?.name
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       // With a form control focused, the arrows belong to it: turning the page
@@ -99,12 +132,16 @@ export function Reader(): React.ReactNode {
       const rtl = view.mode === 'paged-rtl'
       switch (e.key) {
         case 'ArrowRight':
-          if (rtl) prevPage()
-          else nextPage()
+          if (isPaged(view.mode)) {
+            if (rtl) prevPage()
+            else nextPage()
+          }
           break
         case 'ArrowLeft':
-          if (rtl) nextPage()
-          else prevPage()
+          if (isPaged(view.mode)) {
+            if (rtl) nextPage()
+            else prevPage()
+          }
           break
         case 'ArrowDown':
         case 'PageDown':
@@ -115,8 +152,10 @@ export function Reader(): React.ReactNode {
           if (isPaged(view.mode)) prevPage()
           break
         case ' ':
-          e.preventDefault()
-          nextPage()
+          if (isPaged(view.mode)) {
+            e.preventDefault()
+            nextPage()
+          }
           break
         case 'Escape':
           navigate(`/manga/${mangaId}`)
@@ -151,7 +190,7 @@ export function Reader(): React.ReactNode {
         </IconButton>
 
         <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={chapter?.name}>
-          {chapter?.name}
+          {activeName}
         </span>
 
         <select
@@ -207,13 +246,13 @@ export function Reader(): React.ReactNode {
         )}
 
         <span className="tnum w-20 shrink-0 text-right text-xs text-txt2">
-          {index + 1} / {pages.length}
+          {active.index + 1} / {active.count}
         </span>
 
         {/* Where I am in the chapter, without taking a row of its own. */}
         <div
           className="absolute inset-x-0 bottom-0 h-px bg-accent transition-[width]"
-          style={{ width: `${((index + 1) / pages.length) * 100}%` }}
+          style={{ width: `${((active.index + 1) / (active.count || 1)) * 100}%` }}
           aria-hidden="true"
         />
       </header>
@@ -232,19 +271,26 @@ export function Reader(): React.ReactNode {
             onNext={nextPage}
           />
         ) : (
-          <ContinuousView
-            pages={pages}
-            index={index}
+          <EndlessView
+            key={id}
+            first={{ id, name: chapter?.name ?? '', sourceOrder: siblings.find((s) => s.id === id)?.sourceOrder ?? 0, pages }}
+            siblings={siblings}
+            restoredIndex={index}
             fit={view.fit}
             maxWidth={view.maxWidth}
             zoom={view.zoom}
             onZoom={setZoom}
-            onIndexChange={setIndex}
+            onPosition={onPosition}
+            onComplete={onComplete}
           />
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between bg-black/85 px-4 py-1.5 text-xs backdrop-blur">
+      {continuous ? (
+        <footer className="shrink-0 bg-black/85 px-4 py-1.5 text-center text-xs text-txt3">
+          {t('reader.endless.hint')}
+        </footer>
+      ) : <footer className="flex shrink-0 items-center justify-between bg-black/85 px-4 py-1.5 text-xs backdrop-blur">
         <button
           onClick={() => goChapter(prevChapter)}
           disabled={!prevChapter}
@@ -259,7 +305,7 @@ export function Reader(): React.ReactNode {
         >
           {t('reader.nextChapter')}
         </button>
-      </footer>
+      </footer>}
     </div>
   )
 }

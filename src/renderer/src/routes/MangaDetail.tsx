@@ -7,6 +7,7 @@ import { ChapterList } from '@/components/ChapterList'
 import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
 import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
+import { chapterToResume } from '@/lib/reader/resumeChapter'
 import {
   MANGA_DETAIL_QUERY,
   FETCH_MANGA_AND_CHAPTERS_MUTATION,
@@ -82,10 +83,13 @@ export function MangaDetail(): React.ReactNode {
   const read = chapters.filter((c) => c.isRead).length
   const cover = manga.thumbnailUrl ? assetUrl(manga.thumbnailUrl) : null
 
-  // First unread in source order: that is where the user wants to carry on.
-  const nextUnread = [...chapters]
-    .sort((a, b) => a.sourceOrder - b.sourceOrder)
-    .find((c) => !c.isRead)
+  // Prefer an unfinished chapter with saved progress, even if there are older
+  // unread chapters. That is where the user actually stopped last time.
+  const resumeChapter = chapterToResume(chapters)
+  const inProgress = !!resumeChapter && !resumeChapter.isRead && resumeChapter.lastPageRead > 0
+  const startContinuous = (): void => {
+    if (resumeChapter) navigate(`/manga/${mangaId}/chapter/${resumeChapter.id}?flow=1`)
+  }
 
   return (
     <div className="h-full overflow-y-auto">
@@ -152,12 +156,12 @@ export function MangaDetail(): React.ReactNode {
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
-                {nextUnread ? (
+                {resumeChapter ? (
                   <Button
                     tone="primary"
-                    onClick={() => navigate(`/manga/${mangaId}/chapter/${nextUnread.id}`)}
+                    onClick={startContinuous}
                   >
-                    {read > 0 ? t('manga.continue') : t('manga.start')}
+                    {read > 0 || inProgress ? t('manga.continue') : t('manga.start')}
                   </Button>
                 ) : null}
                 <Button
@@ -219,6 +223,17 @@ export function MangaDetail(): React.ReactNode {
 
         <ChapterList mangaId={mangaId} chapters={chapters} />
       </div>
+      {resumeChapter ? (
+        <button
+          type="button"
+          onClick={startContinuous}
+          className="fixed bottom-7 end-7 z-30 flex items-center gap-2 rounded-full border border-white/20 bg-accent px-6 py-3 text-sm font-semibold text-accent-ink shadow-xl shadow-black/60 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          title={t('manga.floatingHint')}
+        >
+          <span aria-hidden="true">▶</span>
+          {read > 0 || inProgress ? t('manga.continue') : t('manga.start')}
+        </button>
+      ) : null}
     </div>
   )
 }

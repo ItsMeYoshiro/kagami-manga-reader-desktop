@@ -42,9 +42,13 @@ export interface UpdateInfo {
   available: boolean
 }
 
+export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
+
 export const IPC = {
   serverGetStatus: 'server:getStatus',
   serverRestart: 'server:restart',
   serverStatusChanged: 'server:statusChanged',
   updateCheck: 'update:check',
+  siteOpenBrowser: 'site:openBrowser',
+  siteOpenServerWebView: 'site:openServerWebView',
 } as const

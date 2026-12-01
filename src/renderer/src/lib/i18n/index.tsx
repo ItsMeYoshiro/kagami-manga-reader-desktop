@@ -117,7 +117,10 @@ export function LanguageProvider({ children }: { children: ReactNode }): ReactNo
 
   // During render, on purpose — see the comment on `currentLanguage`.
   currentLanguage = current
-  if (typeof document !== 'undefined') document.documentElement.lang = current
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = current
+    document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr'
+  }
 
   const setLanguage = useCallback((l: Language) => {
     currentLanguage = l

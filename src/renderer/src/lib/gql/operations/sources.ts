@@ -7,6 +7,7 @@ export const SOURCES_QUERY = gql`
         id
         name
         displayName
+        homeUrl
         lang
         iconUrl
         isNsfw

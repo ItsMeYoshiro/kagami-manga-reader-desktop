@@ -1,0 +1,84 @@
+import { BrowserWindow, clipboard, shell } from 'electron'
+
+export type UserAgentProfile = 'system' | 'desktop' | 'mobile'
+
+/** User-entered sites are always opened in a sandboxed, non-privileged window. */
+export function verifiedSiteUrl(raw: string): URL {
+  const url = new URL(raw)
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) {
+    throw new Error('Only public HTTPS website URLs are allowed.')
+  }
+  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || url.hostname === '[::1]' ||
+      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(url.hostname) ||
+      url.hostname.startsWith('[fc') || url.hostname.startsWith('[fd') || url.hostname.startsWith('[fe80:')) {
+    throw new Error('Local and private-network addresses are not accepted.')
+  }
+  return url
+}
+
+// Per-site profiles are deliberately stable. Repeatedly rotating user agents
+// during a challenge invalidates ordinary signed sessions and is not reliable.
+const chrome = process.versions.chrome ?? '131.0.0.0'
+const DESKTOP_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Safari/537.36`
+const MOBILE_UA = `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Mobile Safari/537.36`
+
+function guardedWindow(serverOrigin?: string): BrowserWindow {
+  const window = new BrowserWindow({
+    width: 1080,
+    height: 820,
+    minWidth: 600,
+    minHeight: 500,
+    title: 'Kagami — Site verification',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: 'persist:kagami-site-verification',
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  })
+  const allowed = (address: string): boolean => {
+    try {
+      if (serverOrigin && new URL(address).origin === serverOrigin) return true
+      verifiedSiteUrl(address)
+      return true
+    } catch { return false }
+  }
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!allowed(url)) event.preventDefault()
+  })
+  window.webContents.on('will-redirect', (event, url) => {
+    if (!allowed(url)) event.preventDefault()
+  })
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (allowed(url) && url.startsWith('https://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  return window
+}
+
+/** Independent browser: its cookies persist across app launches, but are NOT Suwayomi's cookies. */
+export async function openSiteBrowser(raw: string, profile: UserAgentProfile): Promise<void> {
+  const url = verifiedSiteUrl(raw)
+  if (!['system', 'desktop', 'mobile'].includes(profile)) throw new Error('Invalid profile')
+  const window = guardedWindow()
+  if (profile === 'desktop') window.webContents.setUserAgent(DESKTOP_UA)
+  if (profile === 'mobile') window.webContents.setUserAgent(MOBILE_UA)
+  await window.loadURL(url.toString())
+}
+
+/** Backend-owned WebView: unlike the independent browser, Suwayomi manages this session. */
+export async function openServerVerification(raw: string, serverBaseUrl: string): Promise<void> {
+  const url = verifiedSiteUrl(raw)
+  const backend = new URL(serverBaseUrl)
+  if (backend.protocol !== 'http:' || backend.hostname !== '127.0.0.1') {
+    throw new Error('The verification WebView must use the local Suwayomi server.')
+  }
+  // The built-in WebView asks for a URL. Copy it so the user can paste it
+  // there, without injecting script into that privileged server page.
+  clipboard.writeText(url.toString())
+  const window = guardedWindow(backend.origin)
+  window.setTitle('Kagami — Suwayomi WebView (site URL copied)')
+  await window.loadURL(new URL('/api/v1/webview', backend).toString())
+}

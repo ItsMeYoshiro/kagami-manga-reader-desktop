@@ -195,6 +195,8 @@ export function Browse(): React.ReactNode {
                 }
                 loading={r?.isFetching ?? false}
                 error={r?.error as Error | undefined}
+                homeUrl={s.homeUrl}
+                onRetry={() => void r?.refetch()}
               />
             )
           })

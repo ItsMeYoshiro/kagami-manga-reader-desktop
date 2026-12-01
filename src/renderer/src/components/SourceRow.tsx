@@ -3,6 +3,7 @@ import { assetUrl } from '@/lib/gql/client'
 import { errorMessage } from '@/lib/format'
 import { CoverCard, type MangaCard } from '@/components/MangaGrid'
 import { useT } from '@/lib/i18n'
+import { SiteVerification } from '@/components/SiteVerification'
 
 /** How many results each source shows before the "see more". */
 export const PER_SOURCE = 5
@@ -22,6 +23,8 @@ export function SourceRow({
   items,
   loading,
   error,
+  homeUrl,
+  onRetry,
 }: {
   name: string
   iconUrl?: string | null
@@ -30,6 +33,8 @@ export function SourceRow({
   items: MangaCard[]
   loading: boolean
   error?: Error
+  homeUrl?: string | null
+  onRetry?: () => void
 }): React.ReactNode {
   const navigate = useNavigate()
   const t = useT()
@@ -61,6 +66,8 @@ export function SourceRow({
         ) : null}
 
         <div className="flex-1" />
+
+        {error ? <SiteVerification url={homeUrl} onRetry={onRetry} /> : null}
 
         {items.length > 0 ? (
           <button

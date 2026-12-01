@@ -11,6 +11,7 @@ import type {
   ExtensionStoresQuery,
   FetchExtensionsMutation,
 } from '@/lib/gql/generated/graphql'
+import { normalizeRepositoryUrl } from './repositoryUrl'
 
 /**
  * The community repository that took over after official Tachiyomi ended. It
@@ -18,13 +19,16 @@ import type {
  */
 export const REPOSITORY = {
   name: 'Keiyoushi',
-  indexUrl: 'https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json',
+  // Keiyoushi's current catalog is protobuf. The legacy index.min.json is a
+  // placeholder and no longer lists the actual extensions.
+  indexUrl: 'https://github.com/keiyoushi/extensions/raw/repo/index.pb',
 }
 
 type RepositoryState = {
   name: string
   registered: boolean
   registering: boolean
+  stores: { name: string; indexUrl: string }[]
   error: Error | null
   retry: () => void
 }
@@ -33,6 +37,7 @@ const Ctx = createContext<RepositoryState>({
   name: REPOSITORY.name,
   registered: false,
   registering: false,
+  stores: [],
   error: null,
   retry: () => {},
 })
@@ -72,7 +77,12 @@ export function RepositoryProvider({ children }: { children: ReactNode }): React
   })
 
   const nodes = stores.data?.extensionStores.nodes ?? []
-  const registered = nodes.length > 0
+  // A user may have registered a custom repository before Keiyoushi. Do not
+  // assume an arbitrary first store is the default one.
+  const registered = nodes.some((node) => {
+    try { return normalizeRepositoryUrl(node.indexUrl) === normalizeRepositoryUrl(REPOSITORY.indexUrl) }
+    catch { return false }
+  })
 
   // One automatic attempt per session. Without the guard, a network failure
   // would become a re-registration loop on every refetch of the list.
@@ -87,9 +97,10 @@ export function RepositoryProvider({ children }: { children: ReactNode }): React
   return (
     <Ctx.Provider
       value={{
-        name: nodes[0]?.name ?? REPOSITORY.name,
+        name: REPOSITORY.name,
         registered,
         registering: registration.isPending,
+        stores: nodes.map(({ name, indexUrl }) => ({ name, indexUrl })),
         error: (registration.error as Error | null) ?? null,
         retry: () => register(),
       }}

@@ -14,6 +14,18 @@
 @import '@fontsource/ibm-plex-sans/latin-500.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 
+/* Windows provides Tahoma and Segoe UI with full Arabic shaping; keep a
+   readable native fallback even when Japanese/Latin font subsets are loaded. */
+html[lang='ar'] {
+  --font-display: 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font-sans: 'Segoe UI', Tahoma, Arial, sans-serif;
+}
+
+html[dir='rtl'] .text-left { text-align: right; }
+html[dir='rtl'] .text-right { text-align: left; }
+html[dir='rtl'] .left-0 { left: auto; right: 0; }
+html[dir='rtl'] .right-0 { right: auto; left: 0; }
+
 @theme {
   /* Surfaces: warm, faintly violet graphite on a tonal ladder. Separation
      comes from tone rather than borders — covers already bring far too much
