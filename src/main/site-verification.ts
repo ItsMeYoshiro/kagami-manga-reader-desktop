@@ -22,6 +22,10 @@ const chrome = process.versions.chrome ?? '131.0.0.0'
 const DESKTOP_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Safari/537.36`
 const MOBILE_UA = `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Mobile Safari/537.36`
 
+// Keep verification windows alive after their IPC handler returns. Electron
+// windows without a retained JS reference can be garbage-collected and closed.
+const verificationWindows = new Set<BrowserWindow>()
+
 function guardedWindow(serverOrigin?: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1080,
@@ -38,6 +42,8 @@ function guardedWindow(serverOrigin?: string): BrowserWindow {
       webSecurity: true,
     },
   })
+  verificationWindows.add(window)
+  window.on('closed', () => verificationWindows.delete(window))
   const allowed = (address: string): boolean => {
     try {
       if (serverOrigin && new URL(address).origin === serverOrigin) return true
@@ -65,7 +71,12 @@ export async function openSiteBrowser(raw: string, profile: UserAgentProfile): P
   const window = guardedWindow()
   if (profile === 'desktop') window.webContents.setUserAgent(DESKTOP_UA)
   if (profile === 'mobile') window.webContents.setUserAgent(MOBILE_UA)
-  await window.loadURL(url.toString())
+  try {
+    await window.loadURL(url.toString())
+  } catch (cause) {
+    window.close()
+    throw cause
+  }
 }
 
 /** Backend-owned WebView: unlike the independent browser, Suwayomi manages this session. */
@@ -80,5 +91,10 @@ export async function openServerVerification(raw: string, serverBaseUrl: string)
   clipboard.writeText(url.toString())
   const window = guardedWindow(backend.origin)
   window.setTitle('Kagami — Suwayomi WebView (site URL copied)')
-  await window.loadURL(new URL('/api/v1/webview', backend).toString())
+  try {
+    await window.loadURL(new URL('/api/v1/webview', backend).toString())
+  } catch (cause) {
+    window.close()
+    throw cause
+  }
 }
