@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import { normalizePerformanceMode, type PerformanceMode } from './reader/performance'
 
 /** App-wide preferences: things that belong to no single screen. */
 export interface Preferences {
   /** Ask GitHub once per launch whether a newer release exists. */
   checkForUpdates: boolean
+  performanceMode: PerformanceMode
 }
 
-const DEFAULTS: Preferences = { checkForUpdates: true }
+const DEFAULTS: Preferences = { checkForUpdates: true, performanceMode: 'balanced' }
 const KEY = 'kagami.preferences'
 
 function load(): Preferences {
@@ -18,6 +20,7 @@ function load(): Preferences {
     // by an older version, or edited by hand, must not turn into `undefined`
     // and read as "off" by accident.
     return {
+      performanceMode: normalizePerformanceMode(parsed.performanceMode),
       checkForUpdates:
         typeof parsed.checkForUpdates === 'boolean'
           ? parsed.checkForUpdates

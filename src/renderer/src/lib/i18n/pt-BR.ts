@@ -213,6 +213,11 @@ export const ptBR = {
   // --- reader --------------------------------------------------------------
   'reader.chapterSelect': 'Escolher capítulo',
   'reader.jumpPage': 'Ir para página',
+  'settings.performance': 'Desempenho do leitor',
+  'settings.performanceLow': 'Economia de memória',
+  'settings.performanceBalanced': 'Equilibrado (padrão)',
+  'settings.performanceFast': 'Rápido – mais pré-carregamento',
+  'settings.performanceHint': 'Controla páginas próximas e pré-carregamento sem reduzir a qualidade da imagem.',
   'settings.diagnostics': 'Verificar serviços e versão',
   'settings.copyDiagnostics': 'Copiar diagnóstico',
   'settings.diagnosticsFailed': 'Falha na verificação',

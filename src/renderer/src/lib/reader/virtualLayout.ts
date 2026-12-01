@@ -51,3 +51,20 @@ export function anchorOffset<T extends VirtualRow>(layout: Layout<T>, anchor: { 
   const i = layout.byKey.get(anchor.key)
   return i === undefined ? null : layout.offsets[i] + layout.rows[i].height * anchor.ratio
 }
+
+/** Keep all on-screen rows, then budget speculative decoded pixels. */
+export function budgetedRange<T extends VirtualRow>(layout: Layout<T>, top: number, height: number, profile: {overscan: number; extraPages: number; pixelBudget: number}, cost: (row: T) => number): [number, number] {
+  const [lo, hi] = visibleRange(layout, top, height, 0)
+  const [outerLo, outerHi] = visibleRange(layout, top, height, profile.overscan)
+  let start = lo, end = hi, remaining = profile.pixelBudget, count = 0
+  while (count < profile.extraPages && (start > outerLo || end < outerHi)) {
+    const forward = end < outerHi && (start <= outerLo || layout.offsets[end] - (top + height) <= top - layout.offsets[start])
+    const i = forward ? end : start - 1
+    const pixels = Math.max(0, cost(layout.rows[i]))
+    if (pixels > remaining) break
+    remaining -= pixels
+    if (forward) end++; else start--
+    count++
+  }
+  return [start,end]
+}

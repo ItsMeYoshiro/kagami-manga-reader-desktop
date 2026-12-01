@@ -3,6 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
 import { useChapterNav } from '@/lib/reader/useChapterNav'
+import { usePreferences } from '@/lib/preferences'
+import { PROFILES } from '@/lib/reader/performance'
 import { usePreload } from '@/lib/reader/usePreload'
 import { saveReadingProgress, useReadingProgress } from '@/lib/reader/useReadingProgress'
 import { useLongStrip } from '@/lib/reader/useLongStrip'
@@ -47,6 +49,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
   const [params, setParams] = useSearchParams()
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
+  const profile = PROFILES[usePreferences().performanceMode]
   const [autoPlaying, setAutoPlaying] = useState(false)
   const [jump, setJump] = useState<{ chapterId: number; page: number; nonce: number } | null>(null)
   const readerArea = useRef<HTMLDivElement>(null)
@@ -112,22 +115,22 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
   // tell them apart on its own. The guess only stands until the reader
   // disagrees: touching either select hands control back for as long as this
   // title is open.
-  const longStrip = useLongStrip(pages)
   const [overridden, setOverridden] = useState(false)
   useEffect(() => {
     setOverridden(false)
   }, [mangaId])
 
   const manual = params.get('manual') === '1' || overridden
-  const auto = longStrip === true && !manual
   const flow = params.get('flow') === '1'
+  const longStrip = useLongStrip(pages, !flow && !manual)
+  const auto = longStrip === true && !manual
   const view: ReaderSettings = flow
     ? { ...settings, mode: 'continuous', fit: manual ? settings.fit : 'width' }
     : auto ? { ...settings, mode: 'continuous', fit: 'width' } : settings
 
   const continuous = view.mode === 'continuous'
   const waitingForFormat = !flow && !manual && longStrip === null && pages.length > 0
-  usePreload(continuous ? EMPTY_PAGES : pages, index)
+  usePreload(continuous || waitingForFormat ? EMPTY_PAGES : pages, index, profile)
   const autoScrollSpeed = continuous && autoPlaying ? view.autoScrollSpeed : 0
   const setAutoScrollSpeed = (speed: number): void => {
     setSettings({ autoScrollSpeed: speed })
@@ -470,6 +473,7 @@ function ReaderSession({ mangaId, chapterId }: { mangaId?: string; chapterId?: s
             restoredAnchor={initialAnchor}
             autoScrollSpeed={autoScrollSpeed}
             jump={jump}
+            profile={profile}
           />
         )}
       </div>

@@ -20,12 +20,12 @@ const LONG_STRIP_RATIO = 2
 const SAMPLE_SIZE = 3
 
 /** `null` while unknown — the caller must not guess before the answer lands. */
-export function useLongStrip(pages: string[]): boolean | null {
+export function useLongStrip(pages: string[], enabled = true): boolean | null {
   const [longStrip, setLongStrip] = useState<boolean | null>(null)
 
   useEffect(() => {
     setLongStrip(null)
-    if (pages.length === 0) return
+    if (!enabled || pages.length === 0) return
     let cancelled = false
     const pending: HTMLImageElement[] = []
     const timeout = setTimeout(() => { if (!cancelled) { cancelled = true; setLongStrip(false); for (const img of pending) { img.onload = null; img.onerror = null; img.removeAttribute('src') } } }, 4000)
@@ -54,7 +54,7 @@ export function useLongStrip(pages: string[]): boolean | null {
       clearTimeout(timeout)
       for (const img of pending) { img.onload = null; img.onerror = null; img.removeAttribute('src') }
     }
-  }, [pages])
+  }, [pages, enabled])
 
   return longStrip
 }

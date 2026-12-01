@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { assetUrl, request } from '@/lib/gql/client'
 import { FETCH_CHAPTER_PAGES_MUTATION } from '@/lib/gql/operations/reader'
 import type { FetchChapterPagesMutation } from '@/lib/gql/generated/graphql'
 import { clampZoom, ZOOM_STEP, type FitMode, type MaxWidth } from '@/lib/reader/settings'
 import { useT } from '@/lib/i18n'
 import type { ReadingAnchor } from '@/lib/reader/anchor'
-import { anchorAt, anchorOffset, makeLayout, pageDimensions, rowAt, visibleRange, type Dimensions, type Layout, type VirtualRow } from '@/lib/reader/virtualLayout'
+import type { PerformanceProfile } from '@/lib/reader/performance'
+import { budgetedRange, anchorAt, anchorOffset, makeLayout, pageDimensions, rowAt, visibleRange, type Dimensions, type Layout, type VirtualRow } from '@/lib/reader/virtualLayout'
 
 type Sibling = { id: number; name: string; sourceOrder: number }
 type Segment = Sibling & { pages: string[] }
@@ -13,7 +14,7 @@ type Row = VirtualRow & { chapterId: number; name: string; index: number; count:
 export type ReadingPosition = { id: number; index: number; count: number }
 const pageKey = (chapter: number, index: number) => `p:${chapter}:${index}`
 
-function Page({ row, onMeasure }: { row: Row; onMeasure: (key: string, dimensions: Dimensions) => void }): React.ReactNode {
+const Page = memo(function Page({ row, onMeasure }: { row: Row; onMeasure: (key: string, dimensions: Dimensions) => void }): React.ReactNode {
   const t = useT()
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
@@ -23,13 +24,13 @@ function Page({ row, onMeasure }: { row: Row; onMeasure: (key: string, dimension
       className="block max-w-none select-none object-contain" style={{ width: row.width, height: row.height }}
       onLoad={e => onMeasure(row.key, { width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
       onError={() => setFailed(true)} />
-}
+})
 
 /** A single scroll surface. Only rows close to the viewport exist in the DOM;
  * unloaded rows keep their geometry in a compact prefix-offset table. */
 export function EndlessView({
   first, siblings, restoredIndex, restoredAnchor, fit, maxWidth, zoom, autoScrollSpeed,
-  onZoom, onPosition, onComplete, onAnchor, jump,
+  onZoom, onPosition, onComplete, onAnchor, jump, profile,
 }: {
   first: Segment
   siblings: Sibling[]
@@ -39,6 +40,7 @@ export function EndlessView({
   maxWidth: MaxWidth
   zoom: number
   autoScrollSpeed: number
+  profile: PerformanceProfile
   jump: { chapterId: number; page: number; nonce: number } | null
   onZoom: (zoom: number) => void
   onPosition: (position: ReadingPosition) => void
@@ -60,13 +62,15 @@ export function EndlessView({
   const previousViewport = useRef(viewport)
   const zoomAnchor = useRef<{ key: string; ratio: number; y: number } | null>(null)
   const frame = useRef(0)
+  const measurementFrame = useRef(0)
+  const pendingMeasurements = useRef(new Map<string, Dimensions>())
   const lastJump = useRef<number | null>(null)
   const completed = useRef(new Set<number>())
   const seenLast = useRef(new Set<number>())
   const lastSaved = useRef(0)
   const latest = useRef<{ chapterId: number; page: number; ratio: number } | null>(null)
 
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; cancelAnimationFrame(measurementFrame.current); measurementFrame.current = 0; pendingMeasurements.current.clear() } }, [])
 
   useLayoutEffect(() => {
     const root = rootRef.current
@@ -95,10 +99,22 @@ export function EndlessView({
 
   const measurePage = useCallback((key: string, value: Dimensions) => {
     if (!value.width || !value.height) return
-    setDimensions(old => {
-      const known = old.get(key)
-      if (known?.width === value.width && known.height === value.height) return old
-      const next = new Map(old); next.set(key, value); return next
+    pendingMeasurements.current.set(key, value)
+    if (measurementFrame.current) return
+    measurementFrame.current = requestAnimationFrame(() => {
+      measurementFrame.current = 0
+      const batch = pendingMeasurements.current
+      pendingMeasurements.current = new Map()
+      setDimensions(old => {
+        let next: Map<string, Dimensions> | undefined
+        for (const [id, measured] of batch) {
+          const known = old.get(id)
+          if (known?.width === measured.width && known.height === measured.height) continue
+          if (!next) next = new Map(old)
+          next.set(id, measured)
+        }
+        return next ?? old
+      })
     })
   }, [])
 
@@ -163,7 +179,7 @@ export function EndlessView({
     if (!root) return
     let handle = 0, previous = 0, fractional = 0
     const tick = (time: number) => {
-      if (previous) {
+      if (previous && !document.hidden) {
         fractional += autoScrollSpeed * Math.min((time - previous) / 1000, 0.1)
         const step = Math.floor(fractional)
         if (step) { root.scrollTop += step; fractional -= step }
@@ -197,8 +213,8 @@ export function EndlessView({
   }, [next?.id, next?.name, next?.sourceOrder, t])
 
   useEffect(() => {
-    if (next && !failed && !loading && top + viewport.height + 1200 >= layout.total) void append()
-  }, [next?.id, failed, loading, top, viewport.height, layout.total, append])
+    if (next && !failed && !loading && top + viewport.height + profile.chapterAhead >= layout.total) void append()
+  }, [next?.id, failed, loading, top, viewport.height, layout.total, append, profile])
 
   const checkpoint = useCallback((force = false) => {
     const root = rootRef.current
@@ -265,9 +281,13 @@ export function EndlessView({
       checkpointRef.current()
     })
   }
-  useEffect(() => { checkpointRef.current() }, [layout, top])
+  useEffect(() => { checkpointRef.current() }, [layout])
 
-  const [start, end] = visibleRange(layout, top, viewport.height)
+  const [start, end] = budgetedRange(layout, top, viewport.height, profile, row => {
+    if (!row.src) return 0
+    const known = dimensions.get(row.key)
+    return known ? known.width * known.height : 3_000_000
+  })
   const visible = layout.rows.slice(start, end)
   const width = Math.max(viewport.width, ...visible.map(row => row.width))
 

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui'
 import { setPreferences, usePreferences } from '@/lib/preferences'
 import { SettingsIcon } from '@/components/ui/Icons'
 import { RailMenu } from '@/components/RailMenu'
+import { normalizePerformanceMode } from '@/lib/reader/performance'
 import { useT } from '@/lib/i18n'
 
 /**
@@ -59,6 +60,15 @@ export function SettingsMenu(): React.ReactNode {
             </span>
           </span>
         </button>
+        <div className="mt-2 space-y-2 border-t border-line px-3 py-3">
+          <label className="block text-xs text-txt2" htmlFor="performance-mode">{t('settings.performance')}</label>
+          <select id="performance-mode" value={prefs.performanceMode} onChange={e => setPreferences({ performanceMode: normalizePerformanceMode(e.target.value) })} className="w-full rounded-lg border border-line bg-bg p-2 text-xs">
+            <option value="low">{t('settings.performanceLow')}</option>
+            <option value="balanced">{t('settings.performanceBalanced')}</option>
+            <option value="fast">{t('settings.performanceFast')}</option>
+          </select>
+          <p className="text-[11px] text-txt3">{t('settings.performanceHint')}</p>
+        </div>
         <div className="mt-2 space-y-2 border-t border-line px-3 py-3">
           <Button small disabled={busy} onClick={() => void check()}>{t('settings.diagnostics')}</Button>
           {diagnostics ? <><pre dir="ltr" className="whitespace-pre-wrap break-words rounded-lg bg-bg p-2 text-xs text-txt2">{diagnostics}</pre><Button small onClick={() => void navigator.clipboard.writeText(diagnostics).catch(() => {})}>{t('settings.copyDiagnostics')}</Button></> : null}

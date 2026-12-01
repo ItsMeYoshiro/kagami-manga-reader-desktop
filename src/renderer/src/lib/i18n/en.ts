@@ -213,6 +213,11 @@ export const en: Dictionary = {
   // --- reader --------------------------------------------------------------
   'reader.chapterSelect': 'Choose chapter',
   'reader.jumpPage': 'Jump to page',
+  'settings.performance': 'Reader performance',
+  'settings.performanceLow': 'Low memory',
+  'settings.performanceBalanced': 'Balanced (default)',
+  'settings.performanceFast': 'Fast – more preloading',
+  'settings.performanceHint': 'Controls nearby pages and preloading without reducing image quality.',
   'settings.diagnostics': 'Check app services and version',
   'settings.copyDiagnostics': 'Copy diagnostic report',
   'settings.diagnosticsFailed': 'Check failed',
