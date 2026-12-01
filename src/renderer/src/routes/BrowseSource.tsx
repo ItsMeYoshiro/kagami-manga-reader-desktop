@@ -120,7 +120,7 @@ export function BrowseSource(): React.ReactNode {
           {source?.displayName ?? t('catalog.source')}
         </h1>
 
-        <SiteVerification url={source?.homeUrl} onRetry={() => void list.refetch()} />
+        <SiteVerification url={source?.homeUrl} onRetry={() => list.refetch()} />
 
         <form
           className="flex flex-1 gap-2"

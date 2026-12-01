@@ -34,7 +34,7 @@ export function SourceRow({
   loading: boolean
   error?: Error
   homeUrl?: string | null
-  onRetry?: () => void
+  onRetry?: () => void | Promise<unknown>
 }): React.ReactNode {
   const navigate = useNavigate()
   const t = useT()

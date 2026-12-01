@@ -8,6 +8,7 @@ import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
 import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { chapterToResume } from '@/lib/reader/resumeChapter'
+import { SourceMigration } from '@/components/SourceMigration'
 import {
   MANGA_DETAIL_QUERY,
   FETCH_MANGA_AND_CHAPTERS_MUTATION,
@@ -173,6 +174,8 @@ export function MangaDetail(): React.ReactNode {
                   {manga.inLibrary ? t('manga.inLibrary') : t('manga.addToLibrary')}
                 </Button>
               </div>
+
+              <SourceMigration manga={manga} />
 
               {manga.description ? (
                 <div className="mt-5">

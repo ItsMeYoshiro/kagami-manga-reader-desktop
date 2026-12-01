@@ -7,6 +7,9 @@ import { limitSearch } from '@/lib/concurrency'
 import { compareText, languageName } from '@/lib/intl'
 import { useLanguage } from '@/lib/i18n'
 import { SourceRow, PER_SOURCE } from '@/components/SourceRow'
+import { CoverCard } from '@/components/MangaGrid'
+import { SiteVerification } from '@/components/SiteVerification'
+import { groupSourceHits } from '@/lib/sources/unified'
 import { Button, EmptyState, ScreenTitle, SearchField, Select, TopBar } from '@/components/ui'
 import type { MangaCard } from '@/components/MangaGrid'
 import type { SearchSourceMutation } from '@/lib/gql/generated/graphql'
@@ -40,6 +43,7 @@ export function Browse(): React.ReactNode {
   const navigate = useNavigate()
   const { t, language } = useLanguage()
   const query = params.get('q') ?? ''
+  const unified = params.get('view') === 'unified'
   const languageParam = params.get('lang') ?? ''
   const [term, setTerm] = useState(query)
 
@@ -73,6 +77,14 @@ export function Browse(): React.ReactNode {
   const changeLanguage = (code: string): void => {
     const next: Record<string, string> = { lang: code }
     if (query) next.q = query
+    if (unified) next.view = 'unified'
+    setParams(next, { replace: true })
+  }
+
+  const changeView = (): void => {
+    const next: Record<string, string> = { lang: activeLanguage }
+    if (query) next.q = query
+    if (!unified) next.view = 'unified'
     setParams(next, { replace: true })
   }
 
@@ -115,6 +127,14 @@ export function Browse(): React.ReactNode {
 
   const searching = results.some((r) => r.isFetching)
   const withResults = results.filter((r) => (r.data?.fetchSourceManga?.mangas.length ?? 0) > 0)
+  const failedSources = results.filter((r) => r.isError).length
+  const grouped = useMemo(() => groupSourceHits(sourcesInLanguage.flatMap((source, i) =>
+    (results[i]?.data?.fetchSourceManga?.mangas ?? []).slice(0, PER_SOURCE).map((manga) => ({
+      sourceId: source.id,
+      sourceName: source.displayName,
+      manga: manga as MangaCard,
+    })),
+  )), [sourcesInLanguage, results])
 
   return (
     <div className="flex h-full flex-col">
@@ -140,6 +160,7 @@ export function Browse(): React.ReactNode {
             const v = term.trim()
             const next: Record<string, string> = { lang: activeLanguage }
             if (v) next.q = v
+            if (unified) next.view = 'unified'
             setParams(next, { replace: true })
           }}
         >
@@ -153,6 +174,10 @@ export function Browse(): React.ReactNode {
             {t('browse.search')}
           </Button>
         </form>
+
+        <Button small onClick={changeView}>
+          {unified ? t('browse.bySource') : t('browse.unified')}
+        </Button>
 
         <span className="tnum shrink-0 text-xs text-txt3">
           {searching
@@ -168,6 +193,33 @@ export function Browse(): React.ReactNode {
       </TopBar>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {sourcesInLanguage.length > 0 ? (
+          <details className="border-b border-line/40 px-6 py-3 text-xs text-txt2">
+            <summary className="cursor-pointer select-none font-medium">
+              {t('browse.health', { good: results.filter((r) => r.isSuccess).length, total: sourcesInLanguage.length, bad: failedSources })}
+            </summary>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {sourcesInLanguage.map((source, i) => {
+                const result = results[i]
+                return (
+                  <div key={source.id} className="rounded-lg border border-line bg-raised p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate" title={source.displayName}>{source.displayName}</span>
+                      <span className={result?.isError ? 'text-danger' : result?.isSuccess ? 'text-accent' : 'text-txt3'}>
+                        {result?.isError ? t('browse.health.failed') : result?.isSuccess ? t('browse.health.ready') : t('browse.health.wait')}
+                      </span>
+                    </div>
+                    {result?.error ? <p className="mt-1 line-clamp-2 text-danger" title={String(result.error)}>{String(result.error)}</p> : null}
+                    <div className="mt-2 flex items-center gap-2">
+                      <button className="rounded border border-line px-2 py-1 hover:text-accent" onClick={() => void result?.refetch()} disabled={result?.isFetching}>{t('site.retry')}</button>
+                      {result?.isError ? <SiteVerification url={source.homeUrl} onRetry={() => result.refetch()} /> : null}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </details>
+        ) : null}
         {sources.isLoading ? (
           <p className="p-6 text-[13px] text-txt3">{t('browse.loadingSources')}</p>
         ) : remote.length === 0 ? (
@@ -180,6 +232,28 @@ export function Browse(): React.ReactNode {
               </Button>
             }
           />
+        ) : unified ? (
+          <>
+            <p className="px-6 pt-4 text-xs text-txt3">{t('browse.unifiedHint')}</p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4 p-6">
+              {grouped.map((group) => (
+                <div key={group.key} className="min-w-0">
+                  <CoverCard manga={group.hits[0].manga} />
+                  <p className="mt-1 truncate text-[11px] text-txt3">{group.hits[0].sourceName}</p>
+                  {group.hits.length > 1 ? (
+                    <div className="mt-1 space-y-1 border-t border-line pt-1">
+                      <p className="text-[11px] text-accent">{t('browse.alternatives', { n: group.hits.length })}</p>
+                      {group.hits.slice(1).map((hit) => (
+                        <button key={`${hit.sourceId}-${hit.manga.id}`} onClick={() => navigate(`/manga/${hit.manga.id}`)} className="block w-full truncate text-start text-xs text-txt2 hover:text-accent" title={`${hit.sourceName} · ${hit.manga.title}`}>
+                          {hit.sourceName}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </>
         ) : (
           sourcesInLanguage.map((s, i) => {
             const r = results[i]
@@ -196,7 +270,7 @@ export function Browse(): React.ReactNode {
                 loading={r?.isFetching ?? false}
                 error={r?.error as Error | undefined}
                 homeUrl={s.homeUrl}
-                onRetry={() => void r?.refetch()}
+                onRetry={() => r?.refetch()}
               />
             )
           })
