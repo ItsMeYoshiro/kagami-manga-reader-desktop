@@ -24,7 +24,7 @@ export function SettingsMenu(): React.ReactNode {
           role="menuitemcheckbox"
           aria-checked={prefs.checkForUpdates}
           onClick={() => setPreferences({ checkForUpdates: !prefs.checkForUpdates })}
-          className="flex w-full items-start gap-3 rounded-card px-3 py-2.5 text-left transition hover:bg-raised2"
+          className="flex w-full items-start gap-3 rounded-card px-3 py-2.5 text-start transition hover:bg-raised2"
         >
           <span
             aria-hidden="true"

@@ -26,6 +26,16 @@ export const ADD_EXTENSION_STORE_MUTATION = gql`
   }
 `
 
+export const REMOVE_EXTENSION_STORE_MUTATION = gql`
+  mutation RemoveExtensionStore($indexUrl: String!) {
+    removeExtensionStore(input: { indexUrl: $indexUrl }) {
+      extensionStore {
+        indexUrl
+      }
+    }
+  }
+`
+
 export const EXTENSIONS_QUERY = gql`
   query Extensions {
     extensions {

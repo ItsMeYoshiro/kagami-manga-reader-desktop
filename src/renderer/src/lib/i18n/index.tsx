@@ -103,6 +103,16 @@ export function tp(base: PluralKey, n: number, params?: Params): string {
   return interpolate(text, { n, ...params })
 }
 
+/**
+ * Scripts written right to left. Keyed by the primary subtag, so a language
+ * added to the catalog later gets the right direction without touching this.
+ */
+const RIGHT_TO_LEFT = new Set(['ar', 'fa', 'he', 'ur'])
+
+function direction(language: Language): 'rtl' | 'ltr' {
+  return RIGHT_TO_LEFT.has(language.split('-')[0]) ? 'rtl' : 'ltr'
+}
+
 type LanguageContext = {
   language: Language
   setLanguage: (l: Language) => void
@@ -117,7 +127,10 @@ export function LanguageProvider({ children }: { children: ReactNode }): ReactNo
 
   // During render, on purpose — see the comment on `currentLanguage`.
   currentLanguage = current
-  if (typeof document !== 'undefined') document.documentElement.lang = current
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = current
+    document.documentElement.dir = direction(current)
+  }
 
   const setLanguage = useCallback((l: Language) => {
     currentLanguage = l

@@ -31,6 +31,8 @@ type RepositoryState = {
   name: string
   registered: boolean
   registering: boolean
+  /** Every registered repository, ours included. */
+  stores: { name: string; indexUrl: string }[]
   error: Error | null
   retry: () => void
 }
@@ -39,6 +41,7 @@ const Ctx = createContext<RepositoryState>({
   name: REPOSITORY.name,
   registered: false,
   registering: false,
+  stores: [],
   error: null,
   retry: () => {},
 })
@@ -99,6 +102,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }): React
         name: current?.name ?? REPOSITORY.name,
         registered,
         registering: registration.isPending,
+        stores: nodes.map(({ name, indexUrl }) => ({ name, indexUrl })),
         error: (registration.error as Error | null) ?? null,
         retry: () => register(),
       }}

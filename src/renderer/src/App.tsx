@@ -34,7 +34,7 @@ const DESTINATIONS: Destination[] = [
 function Badge({ n }: { n: number }): React.ReactNode {
   if (n <= 0) return null
   return (
-    <span className="tnum absolute -top-0.5 right-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] leading-[18px] font-semibold text-accent-ink ring-2 ring-surface">
+    <span className="tnum absolute -top-0.5 end-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-[10px] leading-[18px] font-semibold text-accent-ink ring-2 ring-surface">
       {n > 99 ? '99+' : n}
     </span>
   )

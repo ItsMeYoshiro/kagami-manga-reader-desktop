@@ -169,6 +169,21 @@ export const ptBR = {
   'ext.install': 'Instalar',
   'ext.uninstall': 'Desinstalar',
 
+  // --- extension repositories ----------------------------------------------
+  'ext.repositories.title': 'Repositórios de extensões',
+  'ext.repositories.help':
+    'Adicione o índice HTTPS de um repositório confiável (index.pb ou JSON). Instalar uma extensão dá ao código dela acesso ao site correspondente.',
+  'ext.repositories.url': 'URL do índice do repositório',
+  'ext.repositories.add': 'Adicionar repositório',
+  'ext.repositories.adding': 'Adicionando…',
+  'ext.repositories.duplicate': 'Este repositório já está cadastrado.',
+  'ext.repositories.rejected': 'O servidor não cadastrou este repositório.',
+  'ext.repositories.default': 'Padrão',
+  'ext.repositories.remove': 'Remover',
+  'ext.repositories.confirmRemove':
+    'Remover o repositório {name}? As extensões instaladas serão mantidas.',
+  'ext.repositories.invalid': 'Cole o URL completo, em HTTPS, de um arquivo index.pb, index.json ou repo.json.',
+
   // --- update filters ----------------------------------------------
   'filters.button': 'Filtros',
   'filters.buttonCount': 'Filtros ({n})',

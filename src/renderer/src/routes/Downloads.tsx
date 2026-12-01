@@ -129,7 +129,7 @@ export function Downloads(): React.ReactNode {
                       />
                     </div>
                     <span
-                      className={`tnum w-28 shrink-0 text-right text-[11px] ${
+                      className={`tnum w-28 shrink-0 text-end text-[11px] ${
                         d.state === 'ERROR' ? 'text-danger' : 'text-txt3'
                       }`}
                     >

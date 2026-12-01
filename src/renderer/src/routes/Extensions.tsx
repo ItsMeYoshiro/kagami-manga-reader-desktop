@@ -7,6 +7,7 @@ import { compareText, languageName } from '@/lib/intl'
 import { useLanguage } from '@/lib/i18n'
 import { useRepository } from '@/lib/extensions/RepositoryProvider'
 import { ExtensionRow, type ExtensionAction, type Source } from '@/components/ExtensionRow'
+import { RepositoryManager } from '@/components/RepositoryManager'
 import {
   Button,
   EmptyState,
@@ -278,11 +279,17 @@ export function Extensions(): React.ReactNode {
         )}
       </div>
 
-      {/* The repository is the app's choice, so this is information, not a control. */}
-      <p className="shrink-0 bg-surface px-6 py-2 text-[11px] text-txt3">
-        {t('ext.footer', { name: repository.name })}
-        {repository.registering ? t('ext.footerRegistering') : ''}
-      </p>
+      {/* The repository is the app's choice, so the footer states it. Adding
+          another is for the few who have a reason to: folded away, it costs
+          everyone else no space above the list. */}
+      <details className="shrink-0 bg-surface px-6 py-2 text-[11px] text-txt3">
+        <summary className="cursor-pointer select-none hover:text-txt2">
+          {t('ext.footer', { name: repository.name })}
+          {repository.registering ? t('ext.footerRegistering') : ''}
+          {repository.stores.length > 1 ? ` · ${t('ext.repositories.title')}: ${repository.stores.length}` : ''}
+        </summary>
+        <RepositoryManager />
+      </details>
     </div>
   )
 }

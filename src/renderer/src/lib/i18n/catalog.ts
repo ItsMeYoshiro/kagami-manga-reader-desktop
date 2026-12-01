@@ -1,6 +1,7 @@
 import type { Dictionary } from './types'
 import { ptBR } from './pt-BR'
 import { en } from './en'
+import { ar } from './ar'
 
 /**
  * The languages this app ships.
@@ -20,6 +21,7 @@ import { en } from './en'
 export const CATALOG = {
   'pt-BR': { name: 'Português (Brasil)', dictionary: ptBR },
   en: { name: 'English', dictionary: en },
+  ar: { name: 'العربية', dictionary: ar },
 } as const satisfies Record<string, { name: string; dictionary: Dictionary }>
 
 export type Language = keyof typeof CATALOG

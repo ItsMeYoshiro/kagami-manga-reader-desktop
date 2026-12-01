@@ -1,6 +1,6 @@
 # Adding a language
 
-Kagami ships Portuguese (Brazil) and English. Adding another one is **one new
+Kagami ships Portuguese (Brazil), English and Arabic. Adding another one is **one new
 file and one new line**.
 
 ## 1. Create the dictionary
@@ -98,10 +98,14 @@ Only Kagami's own interface. These come from elsewhere and stay as they are:
 Dates, language names and alphabetical sorting are *not* dictionary entries —
 they follow the active locale through `Intl`, so they adapt on their own.
 
-## Known limitation: right-to-left
+## Right-to-left languages
 
-The interface is not audited for RTL. A dictionary in Arabic, Hebrew or Persian
-will translate correctly but the layout will stay left-to-right: several
-components use physical `left`/`right` classes rather than logical ones, and
-`document.documentElement.dir` is never set. Making RTL work is a worthwhile
-contribution on its own — it is a layout job, not a translation job.
+`document.documentElement.dir` follows the language: `LanguageProvider` sets
+`rtl` for the scripts listed in `RIGHT_TO_LEFT` in `index.tsx` (Arabic, Persian,
+Hebrew, Urdu), so a new RTL dictionary needs no code change unless its script
+is missing from that list.
+
+Layout uses logical classes (`ms-`, `pe-`, `start-`, `end-`, `text-start`) so it
+mirrors on its own. Keep it that way: a physical `left`/`right` class is a bug
+in RTL. The one deliberate exception is the paged reader, whose click zones
+follow the manga's reading direction, not the interface language.

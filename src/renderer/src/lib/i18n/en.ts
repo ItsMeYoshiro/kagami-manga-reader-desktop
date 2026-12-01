@@ -169,6 +169,21 @@ export const en: Dictionary = {
   'ext.install': 'Install',
   'ext.uninstall': 'Uninstall',
 
+  // --- extension repositories ----------------------------------------------
+  'ext.repositories.title': 'Extension repositories',
+  'ext.repositories.help':
+    'Add a trusted HTTPS repository index (index.pb or JSON). Installing a source grants its code access to that website.',
+  'ext.repositories.url': 'Repository index URL',
+  'ext.repositories.add': 'Add repository',
+  'ext.repositories.adding': 'Adding…',
+  'ext.repositories.duplicate': 'This repository is already registered.',
+  'ext.repositories.rejected': 'The server did not register this repository.',
+  'ext.repositories.default': 'Default',
+  'ext.repositories.remove': 'Remove',
+  'ext.repositories.confirmRemove':
+    'Remove the {name} repository? Installed extensions will not be deleted.',
+  'ext.repositories.invalid': 'Paste the full HTTPS URL of an index.pb, index.json or repo.json file.',
+
   // --- update filters ------------------------------------------------------
   'filters.button': 'Filters',
   'filters.buttonCount': 'Filters ({n})',
