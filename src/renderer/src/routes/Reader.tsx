@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
 import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
+import { useFullScreen } from '@/lib/reader/useFullScreen'
+import { platform } from '@/platform'
 import { useChapterNav } from '@/lib/reader/useChapterNav'
 import { usePreload } from '@/lib/reader/usePreload'
 import { useReadingProgress } from '@/lib/reader/useReadingProgress'
@@ -27,7 +29,7 @@ import { PagedView } from '@/components/reader/PagedView'
 import { ContinuousView } from '@/components/reader/ContinuousView'
 import { EndlessView, type ReadingPosition } from '@/components/reader/EndlessView'
 import { IconButton } from '@/components/ui'
-import { BackIcon } from '@/components/ui/Icons'
+import { BackIcon, ExitFullscreenIcon, FullscreenIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 
 /** The three header selects share one look. */
@@ -131,6 +133,46 @@ export function Reader(): React.ReactNode {
     setIndex,
   })
 
+  // --- Full screen ---------------------------------------------------------
+
+  const [fullScreen, setFullScreen] = useFullScreen()
+
+  // Full screen the reader turned on is the reader's to turn off when it
+  // closes, however it closes (back button, mouse back, a link). Full screen
+  // the user chose elsewhere with F11 is left alone.
+  const enteredHere = useRef(false)
+  const fullScreenNow = useRef(fullScreen)
+  fullScreenNow.current = fullScreen
+  const toggleFullScreen = (): void => {
+    enteredHere.current = !fullScreen
+    setFullScreen(!fullScreen)
+  }
+  useEffect(
+    () => () => {
+      if (enteredHere.current && fullScreenNow.current) void platform.setFullScreen(false)
+    },
+    [],
+  )
+
+  // In full screen the bars give the page the whole screen and come back when
+  // the pointer nears their edge (or focus moves into them, for the keyboard).
+  const [revealed, setRevealed] = useState<'top' | 'bottom' | null>(null)
+  const reveal = (e: React.MouseEvent<HTMLDivElement>): void => {
+    if (!fullScreen) return
+    const box = e.currentTarget.getBoundingClientRect()
+    const y = e.clientY - box.top
+    const edge = y < 100 ? 'top' : y > box.height - 85 ? 'bottom' : null
+    setRevealed((current) => (current === edge ? current : edge))
+  }
+  const bar = (edge: 'top' | 'bottom'): string =>
+    fullScreen
+      ? `absolute inset-x-0 ${edge === 'top' ? 'top-0' : 'bottom-0'} z-30 transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100 ${
+          revealed === edge ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`
+      : edge === 'top'
+        ? 'relative shrink-0'
+        : 'shrink-0'
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       // With a form control focused, the arrows belong to it: turning the page
@@ -145,13 +187,17 @@ export function Reader(): React.ReactNode {
         return
       }
 
+      // Escape steps out one level at a time: full screen first, then the reader.
+      if (e.key === 'Escape') {
+        if (fullScreen) setFullScreen(false)
+        else navigate(`/manga/${mangaId}`)
+        return
+      }
+
       // The endless view has no page cursor to move: turning "pages" there
       // would walk the route's chapter to its end and jump to the next one.
       // Space is left to scroll the view natively.
-      if (view.mode === 'endless') {
-        if (e.key === 'Escape') navigate(`/manga/${mangaId}`)
-        return
-      }
+      if (view.mode === 'endless') return
 
       const rtl = view.mode === 'paged-rtl'
       switch (e.key) {
@@ -175,14 +221,11 @@ export function Reader(): React.ReactNode {
           e.preventDefault()
           nextPage()
           break
-        case 'Escape':
-          navigate(`/manga/${mangaId}`)
-          break
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view.mode, nextPage, prevPage, navigate, mangaId, setZoom])
+  }, [view.mode, nextPage, prevPage, navigate, mangaId, setZoom, fullScreen, setFullScreen])
 
   // --- Render --------------------------------------------------------------
 
@@ -214,10 +257,21 @@ export function Reader(): React.ReactNode {
   }
 
   return (
-    <div className="flex h-full flex-col bg-black">
-      <header className="relative flex shrink-0 items-center gap-2 bg-black/85 px-3 py-1.5 backdrop-blur">
+    <div
+      className="relative flex h-full flex-col bg-black"
+      onMouseMove={reveal}
+      onMouseLeave={() => setRevealed(null)}
+    >
+      <header className={`${bar('top')} flex items-center gap-2 bg-black/85 px-3 py-1.5 backdrop-blur`}>
         <IconButton label={t('reader.exit')} onClick={() => navigate(`/manga/${mangaId}`)}>
           <BackIcon />
+        </IconButton>
+
+        <IconButton
+          label={fullScreen ? t('reader.exitFullscreen') : t('reader.enterFullscreen')}
+          onClick={toggleFullScreen}
+        >
+          {fullScreen ? <ExitFullscreenIcon /> : <FullscreenIcon />}
         </IconButton>
 
         <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={activeName}>
@@ -336,7 +390,7 @@ export function Reader(): React.ReactNode {
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between bg-black/85 px-4 py-1.5 text-xs backdrop-blur">
+      <footer className={`${bar('bottom')} flex items-center justify-between bg-black/85 px-4 py-1.5 text-xs backdrop-blur`}>
         <button
           onClick={() => goChapter(prevChapter)}
           disabled={!prevChapter}

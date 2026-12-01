@@ -199,7 +199,9 @@ export const ptBR = {
   'filters.allOn': 'Com os três ativos, praticamente nada é atualizado.',
 
   // --- reader --------------------------------------------------------------
-  'reader.exit': 'Sair do leitor',
+  'reader.exit': 'Sair do leitor',
+  'reader.enterFullscreen': 'Tela cheia',
+  'reader.exitFullscreen': 'Sair da tela cheia (Esc)',
   'reader.loading': 'Carregando…',
   'reader.noPages': 'Sem páginas.',
   'reader.page': 'Página {n}',
