@@ -16,6 +16,12 @@ GraphQL. You install one `.exe` and never have to know there is a JVM inside.
 Screenshots and the short version are on the
 [project page](https://itsmeyoshiro.github.io/kagami-manga-reader-desktop/).
 
+**Arabic fork:** [Preview installers on the fork's Releases page](https://github.com/nopoh28102/kagami-manga-reader-desktop/releases).
+Pushing the `feature/arabic-endless-reader-site-verification` branch builds an
+unsigned Windows installer on GitHub Actions, publishes a uniquely tagged
+**pre-release**, and attaches the `.exe`. The preview is for testing and is
+not the upstream stable release.
+
 The installer is **not signed**, so SmartScreen will show *"Windows protected
 your PC"* the first time. Click **More info** then **Run anyway**. Signing needs
 a certificate that costs a few hundred dollars a year, and no free tier exists;
@@ -98,6 +104,12 @@ marked read after scrolling through its end; returning to the manga detail
 lets you continue from saved progress. The **Endless scroll** reading mode is
 also available from the reader's mode selector. These progress markers are
 not automatic offline downloads; use the download button for that.
+
+When Kagami is **maximized**, reader controls automatically fade away so
+chapter pages fill the window. Move the pointer near the top edge to show
+the toolbar or the bottom edge to show chapter navigation. Press **F11** (or
+the toolbar's fullscreen button) for actual fullscreen without the Windows
+title bar or taskbar; **Esc** leaves fullscreen first.
 
 **Testing note:** The TypeScript build and translation checks can be run on
 any development machine. End-to-end source login, KCEF WebView, and

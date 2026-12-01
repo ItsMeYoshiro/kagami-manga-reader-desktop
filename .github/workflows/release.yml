@@ -15,6 +15,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+    # Publish a clearly labeled test installer while the Arabic reader changes
+    # are being reviewed. A PR by itself does not trigger the tag-only release.
+    branches: ['feature/arabic-endless-reader-site-verification']
   workflow_dispatch:
     inputs:
       tag:
@@ -69,6 +72,9 @@ jobs:
 
       - run: npm ci
 
+      - run: npm run test:unit
+      - run: npm run check-i18n
+
       # electron-builder starts publishing on its own as soon as it detects CI,
       # and then fails asking for a GH_TOKEN. Packaging and releasing are
       # separate steps here: the installer is attached below, once attested.
@@ -81,7 +87,23 @@ jobs:
         with:
           subject-path: dist/Kagami-*-x64.exe
 
-      - name: Attach to the release
+      - name: Publish Arabic preview installer
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="preview-${GITHUB_SHA:0:12}"
+          gh release view "$tag" >/dev/null 2>&1 ||
+            gh release create "$tag" \
+              --target "$GITHUB_SHA" \
+              --prerelease --latest=false \
+              --title "Kagami Arabic preview ${GITHUB_SHA:0:7}" \
+              --notes "Test build of Arabic RTL, endless reading and manual site verification. The Windows installer is unsigned. Validate source sites and reading progress before relying on it."
+          gh release upload "$tag" dist/Kagami-*-x64.exe --clobber
+
+      - name: Attach to the stable release
+        if: github.event_name != 'push' || github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

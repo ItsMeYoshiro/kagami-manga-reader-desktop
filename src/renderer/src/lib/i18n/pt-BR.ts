@@ -186,6 +186,8 @@ export const ptBR = {
 
   // --- reader --------------------------------------------------------------
   'reader.exit': 'Sair do leitor',
+  'reader.enterFullscreen': 'Tela cheia (F11)',
+  'reader.exitFullscreen': 'Sair da tela cheia (F11)',
   'reader.loading': 'Carregando…',
   'reader.noPages': 'Sem páginas.',
   'reader.page': 'Página {n}',

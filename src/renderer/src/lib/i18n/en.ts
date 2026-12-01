@@ -186,6 +186,8 @@ export const en: Dictionary = {
 
   // --- reader --------------------------------------------------------------
   'reader.exit': 'Leave reader',
+  'reader.enterFullscreen': 'Full screen (F11)',
+  'reader.exitFullscreen': 'Exit full screen (F11)',
   'reader.loading': 'Loading…',
   'reader.noPages': 'No pages.',
   'reader.page': 'Page {n}',

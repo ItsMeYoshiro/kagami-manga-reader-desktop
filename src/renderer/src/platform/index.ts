@@ -1,4 +1,4 @@
-import type { ServerStatus, UpdateInfo, UserAgentProfile } from '@shared/types'
+import type { ServerStatus, UpdateInfo, UserAgentProfile, WindowState } from '@shared/types'
 
 /**
  * The platform boundary.
@@ -15,6 +15,9 @@ export interface Platform {
   checkForUpdate(): Promise<UpdateInfo>
   openSiteBrowser(url: string, profile: UserAgentProfile): Promise<void>
   openServerWebView(url: string): Promise<void>
+  getWindowState(): Promise<WindowState>
+  setFullScreen(enabled: boolean): Promise<WindowState>
+  onWindowStateChanged(cb: (state: WindowState) => void): () => void
   /** true inside Electron; false in a plain browser. */
   readonly isDesktop: boolean
 }
@@ -26,6 +29,9 @@ const electron: Platform = {
   checkForUpdate: () => window.kagami.update.check(),
   openSiteBrowser: (url, profile) => window.kagami.site.openBrowser(url, profile),
   openServerWebView: (url) => window.kagami.site.openServerWebView(url),
+  getWindowState: () => window.kagami.window.getState(),
+  setFullScreen: (enabled) => window.kagami.window.setFullScreen(enabled),
+  onWindowStateChanged: (cb) => window.kagami.window.onStateChanged(cb),
   isDesktop: true,
 }
 
@@ -42,6 +48,17 @@ const browser: Platform = {
   checkForUpdate: async () => ({ current: '0.0.0', available: false }),
   openSiteBrowser: async (url) => { window.open(url, '_blank', 'noopener') },
   openServerWebView: async () => { throw new Error('Suwayomi WebView is available only in the desktop app.') },
+  getWindowState: async () => ({ maximized: false, fullScreen: !!document.fullscreenElement }),
+  setFullScreen: async (enabled) => {
+    if (enabled && !document.fullscreenElement) await document.documentElement.requestFullscreen()
+    else if (!enabled && document.fullscreenElement) await document.exitFullscreen()
+    return { maximized: false, fullScreen: !!document.fullscreenElement }
+  },
+  onWindowStateChanged: (cb) => {
+    const listener = (): void => cb({ maximized: false, fullScreen: !!document.fullscreenElement })
+    document.addEventListener('fullscreenchange', listener)
+    return () => document.removeEventListener('fullscreenchange', listener)
+  },
   isDesktop: false,
 }
 

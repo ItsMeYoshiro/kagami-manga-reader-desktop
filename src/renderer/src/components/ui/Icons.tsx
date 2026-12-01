@@ -83,6 +83,15 @@ export function BackIcon({ className }: Props): React.ReactNode {
   )
 }
 
+/** Fullscreen is optional; maximising the window also enables focus mode. */
+export function FullscreenIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="20" height="20" aria-hidden="true">
+      <path d="M8 3.5H4a.5.5 0 00-.5.5v4M16 3.5h4a.5.5 0 01.5.5v4M3.5 16v4a.5.5 0 00.5.5h4M20.5 16v4a.5.5 0 01-.5.5h-4" />
+    </svg>
+  )
+}
+
 
 export function RefreshIcon({ className }: Props): React.ReactNode {
   return (

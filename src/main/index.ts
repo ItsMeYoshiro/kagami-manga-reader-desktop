@@ -2,12 +2,25 @@ import { join } from 'node:path'
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { ServerManager } from './server/manager'
 import { checkForUpdate } from './update'
-import { IPC, type ServerStatus } from '../shared/types'
+import { IPC, type ServerStatus, type WindowState } from '../shared/types'
 import { openSiteBrowser, openServerVerification } from './site-verification'
 import type { UserAgentProfile } from '../shared/types'
 
 const server = new ServerManager()
 let mainWindow: BrowserWindow | null = null
+
+function windowState(): WindowState {
+  return {
+    maximized: mainWindow?.isMaximized() ?? false,
+    fullScreen: mainWindow?.isFullScreen() ?? false,
+  }
+}
+
+function sendWindowState(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(IPC.windowStateChanged, windowState())
+  }
+}
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -38,6 +51,11 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('maximize', sendWindowState)
+  mainWindow.on('unmaximize', sendWindowState)
+  mainWindow.on('enter-full-screen', sendWindowState)
+  mainWindow.on('leave-full-screen', sendWindowState)
+  mainWindow.on('restore', sendWindowState)
 
   // External links go to the system browser, never inside the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -80,6 +98,12 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.siteOpenServerWebView, (_event, url: string) =>
       openServerVerification(url, server.getStatus().baseUrl),
     )
+    ipcMain.handle(IPC.windowGetState, () => windowState())
+    ipcMain.handle(IPC.windowSetFullScreen, (_event, enabled: boolean) => {
+      if (typeof enabled !== 'boolean') throw new Error('Invalid fullscreen state')
+      mainWindow?.setFullScreen(enabled)
+      return windowState()
+    })
 
     server.on('status', (status: ServerStatus) => {
       mainWindow?.webContents.send(IPC.serverStatusChanged, status)

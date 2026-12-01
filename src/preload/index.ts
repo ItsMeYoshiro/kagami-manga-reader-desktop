@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile } from '../shared/types'
+import { IPC, type ServerStatus, type UpdateInfo, type UserAgentProfile, type WindowState } from '../shared/types'
 
 /**
  * The only bridge between the renderer and Electron.
@@ -27,6 +27,16 @@ const api = {
       ipcRenderer.invoke(IPC.siteOpenBrowser, url, profile),
     openServerWebView: (url: string): Promise<void> =>
       ipcRenderer.invoke(IPC.siteOpenServerWebView, url),
+  },
+  window: {
+    getState: (): Promise<WindowState> => ipcRenderer.invoke(IPC.windowGetState),
+    setFullScreen: (enabled: boolean): Promise<WindowState> =>
+      ipcRenderer.invoke(IPC.windowSetFullScreen, enabled),
+    onStateChanged: (cb: (state: WindowState) => void): (() => void) => {
+      const listener = (_event: unknown, state: WindowState): void => cb(state)
+      ipcRenderer.on(IPC.windowStateChanged, listener)
+      return () => ipcRenderer.off(IPC.windowStateChanged, listener)
+    },
   },
 }
 
