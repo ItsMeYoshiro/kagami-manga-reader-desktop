@@ -8,22 +8,34 @@ import type { UserAgentProfile } from '../shared/types'
 import { ocrVisibleReader } from './ocr'
 import { SolverManager } from './solver/manager'
 import { autoConfigureBundledSolver } from './solver/auto-configure'
+import { sendToLiveWindow } from './window-ipc'
 
 const server = new ServerManager()
 const solver = new SolverManager()
 let mainWindow: BrowserWindow | null = null
+let quitting = false
+
+function shutdown(): void {
+  if (quitting) return
+  // Mark shutdown before stop() emits status synchronously. Never notify a
+  // renderer during teardown, even when Electron quits with windows still open.
+  quitting = true
+  try { server.stop() } catch (cause) { console.error('[server] Shutdown failed:', cause) }
+  try { solver.stop() } catch (cause) { console.error('[solver] Shutdown failed:', cause) }
+}
+
+function sendStatus(channel: string, ...args: unknown[]): void {
+  if (!quitting) sendToLiveWindow(mainWindow, channel, ...args)
+}
 
 function windowState(): WindowState {
-  return {
-    maximized: mainWindow?.isMaximized() ?? false,
-    fullScreen: mainWindow?.isFullScreen() ?? false,
-  }
+  const window = mainWindow
+  if (!window || window.isDestroyed()) return { maximized: false, fullScreen: false }
+  return { maximized: window.isMaximized(), fullScreen: window.isFullScreen() }
 }
 
 function sendWindowState(): void {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(IPC.windowStateChanged, windowState())
-  }
+  if (!quitting) sendStatus(IPC.windowStateChanged, windowState())
 }
 
 function createWindow(): void {
@@ -54,7 +66,13 @@ function createWindow(): void {
     },
   })
 
-  mainWindow.on('ready-to-show', () => mainWindow?.show())
+  const window = mainWindow
+  window.once('closed', () => {
+    if (mainWindow === window) mainWindow = null
+  })
+  window.on('ready-to-show', () => {
+    if (!quitting && !window.isDestroyed()) window.show()
+  })
   mainWindow.on('maximize', sendWindowState)
   mainWindow.on('unmaximize', sendWindowState)
   mainWindow.on('enter-full-screen', sendWindowState)
@@ -86,15 +104,16 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
+    if (!quitting && mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore()
       mainWindow.focus()
     }
   })
 
   void app.whenReady().then(() => {
+    if (quitting) return
     ipcMain.handle(IPC.serverGetStatus, () => server.getStatus())
-    ipcMain.handle(IPC.serverRestart, () => server.restart())
+    ipcMain.handle(IPC.serverRestart, () => { if (!quitting) return server.restart() })
     ipcMain.handle(IPC.updateCheck, () => checkForUpdate())
     ipcMain.handle(IPC.siteOpenBrowser, (_event, url: string, profile: UserAgentProfile) =>
       openSiteBrowser(url, profile),
@@ -108,15 +127,15 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle(IPC.windowGetState, () => windowState())
     ipcMain.handle(IPC.windowSetFullScreen, (_event, enabled: boolean) => {
       if (typeof enabled !== 'boolean') throw new Error('Invalid fullscreen state')
-      mainWindow?.setFullScreen(enabled)
+      if (!quitting && mainWindow && !mainWindow.isDestroyed()) mainWindow.setFullScreen(enabled)
       return windowState()
     })
 
     server.on('status', (status: ServerStatus) => {
-      mainWindow?.webContents.send(IPC.serverStatusChanged, status)
+      sendStatus(IPC.serverStatusChanged, status)
     })
     solver.on('status', (status) => {
-      mainWindow?.webContents.send(IPC.siteManagedSolverStatusChanged, status)
+      sendStatus(IPC.siteManagedSolverStatusChanged, status)
     })
 
     createWindow()
@@ -126,7 +145,7 @@ if (!app.requestSingleInstanceLock()) {
     void Promise.all([server.start(), solver.start()]).then(async () => {
       // Only change settings in the JVM that Kagami started, once. Respect an
       // external backend or a user's later explicit disable/custom endpoint.
-      if (server.getStatus().phase !== 'ready' ||
+      if (quitting || server.getStatus().phase !== 'ready' ||
           !['ready', 'external'].includes(solver.getStatus().phase)) return
       try {
         await autoConfigureBundledSolver(
@@ -139,7 +158,7 @@ if (!app.requestSingleInstanceLock()) {
     }).catch((cause) => console.error('[solver] Startup failed:', cause))
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      if (!quitting && BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
 
@@ -147,7 +166,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform !== 'darwin') app.quit()
   })
 
-  // The JVM is our child: it has to die with us, or it is orphaned holding the port.
-  app.on('before-quit', () => { server.stop(); solver.stop() })
-  process.on('exit', () => { server.stop(); solver.stop() })
+  // Both hooks may run for one quit. The fallback must never stop twice.
+  app.on('before-quit', shutdown)
+  process.on('exit', shutdown)
 }

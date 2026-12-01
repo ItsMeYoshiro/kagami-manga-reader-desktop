@@ -118,7 +118,10 @@ export class SolverManager extends EventEmitter {
 
     const deadline = Date.now() + STARTUP_TIMEOUT_MS
     while (!this.stopping && this.child === child && Date.now() < deadline) {
-      if (await endpointState() === 'ready') {
+      const state = await endpointState()
+      // stop() or a child exit may happen while the HTTP probe is pending.
+      if (this.stopping || this.child !== child) return
+      if (state === 'ready') {
         this.failures = 0
         this.update({ phase: 'ready' })
         this.watchHealth()
@@ -159,6 +162,7 @@ export class SolverManager extends EventEmitter {
   }
 
   stop(): void {
+    if (this.stopping) return
     this.stopping = true
     if (this.healthTimer) clearInterval(this.healthTimer)
     if (this.retryTimer) clearTimeout(this.retryTimer)

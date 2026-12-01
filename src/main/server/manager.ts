@@ -24,6 +24,8 @@ export class ServerManager extends EventEmitter {
   private status: ServerStatus = { phase: 'idle', baseUrl: BASE_URL }
   /** Keeps the exit handler from marking 'failed' during a deliberate shutdown. */
   private shuttingDown = false
+  /** Invalidates asynchronous probes and callbacks from a previous start. */
+  private generation = 0
 
   getStatus(): ServerStatus {
     return this.status
@@ -38,10 +40,13 @@ export class ServerManager extends EventEmitter {
     if (this.status.phase === 'starting' || this.status.phase === 'ready') return
 
     this.shuttingDown = false
+    const generation = ++this.generation
+    const active = () => !this.shuttingDown && this.generation === generation
     this.setStatus({ phase: 'starting', errorCode: undefined, errorDetail: undefined })
 
     // Someone already on the port? Attach instead of competing.
     const existing = await probe()
+    if (!active()) return
     if (existing) {
       this.setStatus({ phase: 'external', version: existing })
       return
@@ -53,7 +58,7 @@ export class ServerManager extends EventEmitter {
       return
     }
 
-    this.child = spawn(
+    const child = spawn(
       paths.javaExe,
       [
         // Memory. Measured with the same workload (library, sources,
@@ -88,27 +93,28 @@ export class ServerManager extends EventEmitter {
       { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
     )
 
-    this.child.stdout?.on('data', (b: Buffer) => console.log('[server]', b.toString().trimEnd()))
-    this.child.stderr?.on('data', (b: Buffer) => console.error('[server]', b.toString().trimEnd()))
+    this.child = child
+    child.stdout?.on('data', (b: Buffer) => console.log('[server]', b.toString().trimEnd()))
+    child.stderr?.on('data', (b: Buffer) => console.error('[server]', b.toString().trimEnd()))
 
-    this.child.on('error', (err) => {
+    child.on('error', (err) => {
+      if (!active() || this.child !== child) return
       this.setStatus({ phase: 'failed', errorCode: 'jvm', errorDetail: err.message })
     })
 
-    this.child.on('exit', (code, signal) => {
+    child.on('exit', (code, signal) => {
+      if (!active() || this.child !== child) return
       this.child = null
-      if (this.shuttingDown) {
-        this.setStatus({ phase: 'stopped' })
-      } else {
-        this.setStatus({
-          phase: 'failed',
-          errorCode: 'exit',
-          errorDetail: `code=${code} signal=${signal}`,
-        })
-      }
+      this.setStatus({
+        phase: 'failed',
+        errorCode: 'exit',
+        errorDetail: `code=${code} signal=${signal}`,
+      })
     })
 
-    const version = await waitUntilReady(STARTUP_TIMEOUT_MS)
+    const waiting = () => active() && this.child === child && this.getStatus().phase === 'starting'
+    const version = await waitUntilReady(STARTUP_TIMEOUT_MS, waiting)
+    if (!waiting()) return
     if (version) {
       this.setStatus({ phase: 'ready', version })
       return
@@ -127,11 +133,14 @@ export class ServerManager extends EventEmitter {
   }
 
   stop(): void {
+    if (this.shuttingDown) return
     this.shuttingDown = true
-    if (this.child) {
-      this.child.kill()
-      this.child = null
-    }
+    this.generation++
+    const child = this.child
+    this.child = null
+    if (child) child.kill()
+    // Preserve a real startup failure; deliberate shutdown is not a failure.
+    if (this.status.phase !== 'failed') this.setStatus({ phase: 'stopped' })
   }
 
   async restart(): Promise<void> {
@@ -158,10 +167,11 @@ async function probe(): Promise<string | null> {
   }
 }
 
-async function waitUntilReady(timeoutMs: number): Promise<string | null> {
+async function waitUntilReady(timeoutMs: number, active: () => boolean): Promise<string | null> {
   const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
+  while (active() && Date.now() < deadline) {
     const version = await probe()
+    if (!active()) return null
     if (version) return version
     await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
   }
