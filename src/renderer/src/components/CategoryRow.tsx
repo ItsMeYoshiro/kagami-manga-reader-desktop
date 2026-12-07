@@ -1,6 +1,7 @@
 import { CoverCard, type MangaCard } from '@/components/MangaGrid'
 import { Chip } from '@/components/ui'
 import { useLanguage } from '@/lib/i18n'
+import type { LibraryDisplaySettings } from '@/lib/library/controls'
 import type { ShelfSummary } from '@/lib/library/shelves'
 
 /**
@@ -11,11 +12,13 @@ export function CategoryRow({
   name,
   items,
   summary,
+  display,
   onOpen,
 }: {
   name: string
   items: MangaCard[]
   summary: ShelfSummary
+  display?: LibraryDisplaySettings
   /** Opens this folder in the full grid view; omitted for Uncategorized. */
   onOpen?: () => void
 }): React.ReactNode {
@@ -55,7 +58,7 @@ export function CategoryRow({
         <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
           {items.map((m) => (
             <div key={m.id} className="w-[150px] shrink-0">
-              <CoverCard manga={m} />
+              <CoverCard manga={m} display={display} />
             </div>
           ))}
         </div>

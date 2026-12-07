@@ -54,6 +54,7 @@ export const en: Dictionary = {
   'grid.empty': 'Nothing here yet.',
   'grid.progress': '{read} of {total} chapters read',
   'grid.inLibrary': 'in library',
+  'grid.totalChapters': '{n} ch',
 
   // --- browse --------------------------------------------------------------
   'browse.title': 'Browse',

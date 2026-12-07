@@ -54,6 +54,7 @@ export const ptBR = {
   'grid.empty': 'Nada por aqui ainda.',
   'grid.progress': '{read} de {total} capítulos lidos',
   'grid.inLibrary': 'na biblioteca',
+  'grid.totalChapters': '{n} cap',
 
   // --- browse ------------------------------------------------------------
   'browse.title': 'Explorar',
