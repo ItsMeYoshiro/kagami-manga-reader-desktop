@@ -272,6 +272,15 @@ export const ptBR = {
   'categories.view.folders': 'Pastas',
   'categories.uncategorized': 'Sem categoria',
   'categories.openFolder': 'Abrir pasta →',
+  'categories.manage': 'Gerenciar categorias',
+  'categories.manageTitle': 'Organizar categorias',
+  'categories.manageHint': 'Renomeie ou reordene suas categorias. A ordem vale para os filtros e para a visão em pastas.',
+  'categories.rename': 'Renomear',
+  'categories.save': 'Salvar',
+  'categories.cancel': 'Cancelar',
+  'categories.duplicate': 'Já existe uma categoria com esse nome.',
+  'categories.moveUp': 'Mover para cima',
+  'categories.moveDown': 'Mover para baixo',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'Trocar de fonte…',

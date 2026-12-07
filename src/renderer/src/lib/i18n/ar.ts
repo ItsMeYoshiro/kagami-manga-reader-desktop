@@ -236,6 +236,15 @@ export const ar: Dictionary = {
   'categories.view.folders': 'مجلدات',
   'categories.uncategorized': 'غير مصنّف',
   'categories.openFolder': 'فتح المجلد ←',
+  'categories.manage': 'إدارة التصنيفات',
+  'categories.manageTitle': 'إدارة التصنيفات',
+  'categories.manageHint': 'أعد تسمية التصنيفات أو رتّبها. ينطبق الترتيب على شريط التصفية وعرض المجلدات.',
+  'categories.rename': 'إعادة التسمية',
+  'categories.save': 'حفظ',
+  'categories.cancel': 'إلغاء',
+  'categories.duplicate': 'يوجد تصنيف بهذا الاسم بالفعل.',
+  'categories.moveUp': 'تحريك لأعلى',
+  'categories.moveDown': 'تحريك لأسفل',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'تغيير المصدر…',

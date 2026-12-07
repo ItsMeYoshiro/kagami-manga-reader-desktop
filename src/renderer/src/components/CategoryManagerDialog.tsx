@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { request } from '@/lib/gql/client'
+import { useCategories } from '@/lib/queries'
+import { isDuplicateCategoryName, reorderTargetPosition } from '@/lib/library/shelves'
+import {
+  UPDATE_CATEGORY_MUTATION,
+  UPDATE_CATEGORY_ORDER_MUTATION,
+} from '@/lib/gql/operations/categories'
+import type {
+  UpdateCategoryMutation,
+  UpdateCategoryOrderMutation,
+} from '@/lib/gql/generated/graphql'
+import { Button, IconButton, SearchField } from '@/components/ui'
+import { ArrowDownIcon, ArrowUpIcon } from '@/components/ui/Icons'
+import { errorMessage } from '@/lib/format'
+import { useLanguage } from '@/lib/i18n'
+
+/**
+ * Rename and reorder user categories in a modal of its own, keeping the
+ * library bar uncluttered when the user is just browsing their shelves.
+ */
+export function CategoryManagerDialog({
+  open,
+  onClose,
+  counts,
+}: {
+  open: boolean
+  onClose: () => void
+  counts: ReadonlyMap<number, number>
+}): React.ReactNode {
+  const { t, tp } = useLanguage()
+  const qc = useQueryClient()
+  const categories = useCategories().data ?? []
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [draft, setDraft] = useState('')
+  const [duplicate, setDuplicate] = useState(false)
+
+  useEffect(() => {
+    const d = dialog.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+
+  const resetEdit = (): void => {
+    setEditingId(null)
+    setDraft('')
+    setDuplicate(false)
+  }
+
+  const refresh = (): void => {
+    void qc.invalidateQueries({ queryKey: ['categories'] })
+    void qc.invalidateQueries({ queryKey: ['library'] })
+    void qc.invalidateQueries({ queryKey: ['manga'] })
+  }
+
+  const rename = useMutation({
+    mutationFn: ({ id, name }: { id: number; name: string }) =>
+      request<UpdateCategoryMutation>(UPDATE_CATEGORY_MUTATION, { id, name }),
+    onSuccess: () => {
+      resetEdit()
+      refresh()
+    },
+  })
+
+  const reorder = useMutation({
+    mutationFn: ({ id, position }: { id: number; position: number }) =>
+      request<UpdateCategoryOrderMutation>(UPDATE_CATEGORY_ORDER_MUTATION, { id, position }),
+    onSuccess: refresh,
+  })
+
+  const busy = rename.isPending || reorder.isPending
+
+  const startEdit = (id: number, currentName: string): void => {
+    rename.reset()
+    setEditingId(id)
+    setDraft(currentName)
+    setDuplicate(false)
+  }
+
+  const submitRename = (id: number, currentName: string): void => {
+    const trimmed = draft.trim()
+    if (!trimmed || trimmed === currentName) {
+      resetEdit()
+      return
+    }
+    if (isDuplicateCategoryName(categories, trimmed, id)) {
+      setDuplicate(true)
+      return
+    }
+    setDuplicate(false)
+    rename.mutate({ id, name: trimmed })
+  }
+
+  const move = (index: number, direction: -1 | 1): void => {
+    const cat = categories[index]
+    const position = reorderTargetPosition(categories, index, direction)
+    if (!cat || position === null) return
+    reorder.mutate({ id: cat.id, position })
+  }
+
+  const serverError = rename.error ?? reorder.error
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={() => {
+        resetEdit()
+        onClose()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose()
+      }}
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-panel bg-raised p-0 text-txt shadow-2xl shadow-black/60 ring-1 ring-line backdrop:bg-black/60"
+    >
+      <div className="space-y-4 p-5 text-[13px]">
+        <div>
+          <h2 className="font-display text-lg">{t('categories.manageTitle')}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-txt3">{t('categories.manageHint')}</p>
+        </div>
+
+        <ul className="max-h-[55vh] space-y-1.5 overflow-y-auto">
+          {categories.map((c, index) => {
+            const editing = editingId === c.id
+            const count = counts.get(c.id) ?? 0
+
+            return (
+              <li
+                key={c.id}
+                className="flex items-center gap-2 rounded-card bg-bg/60 px-3 py-2"
+              >
+                {editing ? (
+                  <form
+                    className="flex min-w-0 flex-1 items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      submitRename(c.id, c.name)
+                    }}
+                  >
+                    <SearchField
+                      autoFocus
+                      aria-label={t('categories.newName')}
+                      maxLength={50}
+                      value={draft}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setDraft(e.target.value)
+                        setDuplicate(false)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation()
+                          e.preventDefault()
+                          resetEdit()
+                        }
+                      }}
+                      className="min-w-0 flex-1 py-1.5 text-xs"
+                    />
+                    <Button type="submit" tone="primary" small disabled={busy || !draft.trim()}>
+                      {t('categories.save')}
+                    </Button>
+                    <Button type="button" tone="ghost" small disabled={busy} onClick={resetEdit}>
+                      {t('categories.cancel')}
+                    </Button>
+                  </form>
+                ) : (
+                  <>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] text-txt" title={c.name}>
+                        {c.name}
+                      </p>
+                      <p className="tnum text-[11px] text-txt3">{tp('library.count', count)}</p>
+                    </div>
+
+                    <Button
+                      tone="ghost"
+                      small
+                      disabled={busy}
+                      onClick={() => startEdit(c.id, c.name)}
+                    >
+                      {t('categories.rename')}
+                    </Button>
+
+                    <IconButton
+                      label={t('categories.moveUp')}
+                      disabled={busy || index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUpIcon />
+                    </IconButton>
+
+                    <IconButton
+                      label={t('categories.moveDown')}
+                      disabled={busy || index === categories.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDownIcon />
+                    </IconButton>
+                  </>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+
+        {duplicate ? (
+          <p role="alert" className="text-xs text-danger">
+            {t('categories.duplicate')}
+          </p>
+        ) : serverError ? (
+          <p role="alert" className="text-xs text-danger">
+            {errorMessage(serverError)}
+          </p>
+        ) : null}
+
+        <div className="flex justify-end">
+          <Button disabled={busy} onClick={onClose}>
+            {t('filters.close')}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
