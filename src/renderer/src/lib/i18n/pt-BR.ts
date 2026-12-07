@@ -110,6 +110,8 @@ export const ptBR = {
 
   // --- chapter list --------------------------------------------------
   'chapters.empty': 'Nenhum capítulo encontrado.',
+  'chapters.noChapters': 'Nenhum capítulo encontrado nesta fonte. O título pode estar licenciado, removido ou indisponível neste idioma.',
+  'chapters.retry': 'Tentar novamente',
   'chapters.label': 'Cap. {n}',
   'chapters.page': '· pág. {n}',
   'chapters.pageOf': '· pág. {n}/{total}',

@@ -40,11 +40,15 @@ export function ChapterList({
   chapters,
   fetching = false,
   error = null,
+  noChapters = false,
+  onRetry,
 }: {
   mangaId: number
   chapters: Chapter[]
   fetching?: boolean
   error?: string | null
+  noChapters?: boolean
+  onRetry?: () => void
 }): React.ReactNode {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -438,11 +442,33 @@ export function ChapterList({
         </div>
       )}
 
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      {error ? (
+        <div>
+          <ErrorNote>{error}</ErrorNote>
+          {onRetry ? (
+            <div className="px-6 pb-3">
+              <Button small tone="neutral" disabled={fetching} onClick={onRetry}>
+                {t('chapters.retry')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {actionError ? <ErrorNote>{errorMessage(actionError)}</ErrorNote> : null}
 
       {chapters.length === 0 ? (
-        <p className="px-6 py-4 text-[13px] text-txt3">{t('chapters.empty')}</p>
+        noChapters ? (
+          <div className="space-y-2.5 px-6 py-4 text-[13px] text-txt3">
+            <p className="max-w-xl leading-relaxed">{t('chapters.noChapters')}</p>
+            {onRetry ? (
+              <Button small tone="ghost" disabled={fetching} onClick={onRetry}>
+                {t('chapters.retry')}
+              </Button>
+            ) : null}
+          </div>
+        ) : error || fetching ? null : (
+          <p className="px-6 py-4 text-[13px] text-txt3">{t('chapters.empty')}</p>
+        )
       ) : visibleChapters.length === 0 ? (
         <p className="px-6 py-4 text-[13px] text-txt3">
           {t('chapters.filter.empty')}{' '}
