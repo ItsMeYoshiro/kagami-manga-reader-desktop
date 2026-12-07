@@ -268,6 +268,10 @@ export const en: Dictionary = {
   'categories.newName': 'Category name',
   'categories.empty.title': 'Nothing in this category',
   'categories.empty.body': 'Open a title in your library to file it here.',
+  'categories.view.grid': 'Grid',
+  'categories.view.folders': 'Folders',
+  'categories.uncategorized': 'Uncategorized',
+  'categories.openFolder': 'Open folder →',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'Switch source…',

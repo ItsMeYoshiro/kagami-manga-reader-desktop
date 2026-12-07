@@ -3,8 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useCategories, useLibrary } from '@/lib/queries'
-import { countTitlesByCategory, summarizeShelf } from '@/lib/library/shelves'
+import {
+  countTitlesByCategory,
+  groupLibraryByCategory,
+  summarizeShelf,
+} from '@/lib/library/shelves'
 import { MangaGrid } from '@/components/MangaGrid'
+import { CategoryRow } from '@/components/CategoryRow'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
@@ -60,20 +65,28 @@ export function Library(): React.ReactNode {
 
   const items = data?.mangas.nodes ?? []
 
-  // The chosen category lives in the URL: opening a title and coming back
-  // returns to the same shelf instead of to everything.
+  // The chosen category and view live in the URL: opening a title and coming
+  // back returns to the same shelf instead of to everything.
   const categories = useCategories().data ?? []
   const [params, setParams] = useSearchParams()
+  const stacked = categories.length > 0 && params.get('view') === 'folders'
   const categoryParam = Number(params.get('category'))
   // A category deleted elsewhere (or restored away) falls back to all titles.
-  const category = categories.some((c) => c.id === categoryParam) ? categoryParam : null
+  const category = !stacked && categories.some((c) => c.id === categoryParam) ? categoryParam : null
   const shown =
     category === null ? items : items.filter((m) => m.categories.nodes.some((c) => c.id === category))
   const pick = (id: number | null): void => {
     setParams(id === null ? {} : { category: String(id) }, { replace: true })
   }
+  const setStacked = (on: boolean): void => {
+    setParams(on ? { view: 'folders' } : {}, { replace: true })
+  }
 
   const countsByCategory = useMemo(() => countTitlesByCategory(items), [items])
+  const grouped = useMemo(
+    () => (stacked ? groupLibraryByCategory(items, categories) : null),
+    [stacked, items, categories],
+  )
   const stats = useMemo(() => summarizeShelf(shown), [shown])
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
@@ -129,16 +142,31 @@ export function Library(): React.ReactNode {
       </TopBar>
 
       {categories.length > 0 && items.length > 0 ? (
-        <div className="flex shrink-0 gap-2 overflow-x-auto bg-surface px-6 pb-3">
-          <FilterChip active={category === null} onClick={() => pick(null)}>
-            {t('categories.all')} <span className="tnum opacity-75">({items.length})</span>
-          </FilterChip>
-          {categories.map((c) => (
-            <FilterChip key={c.id} active={category === c.id} onClick={() => pick(c.id)}>
-              {c.name}{' '}
-              <span className="tnum opacity-75">({countsByCategory.get(c.id) ?? 0})</span>
+        <div className="flex shrink-0 items-center gap-2 bg-surface px-6 pb-3">
+          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+            <FilterChip active={!stacked && category === null} onClick={() => pick(null)}>
+              {t('categories.all')} <span className="tnum opacity-75">({items.length})</span>
             </FilterChip>
-          ))}
+            {categories.map((c) => (
+              <FilterChip
+                key={c.id}
+                active={!stacked && category === c.id}
+                onClick={() => pick(c.id)}
+              >
+                {c.name}{' '}
+                <span className="tnum opacity-75">({countsByCategory.get(c.id) ?? 0})</span>
+              </FilterChip>
+            ))}
+          </div>
+
+          <div className="flex shrink-0 gap-1">
+            <FilterChip active={!stacked} onClick={() => setStacked(false)}>
+              {t('categories.view.grid')}
+            </FilterChip>
+            <FilterChip active={stacked} onClick={() => setStacked(true)}>
+              {t('categories.view.folders')}
+            </FilterChip>
+          </div>
         </div>
       ) : null}
 
@@ -165,6 +193,25 @@ export function Library(): React.ReactNode {
               </Button>
             }
           />
+        ) : stacked && grouped ? (
+          <div>
+            {grouped.shelves.map((shelf) => (
+              <CategoryRow
+                key={shelf.id}
+                name={shelf.name}
+                items={shelf.items}
+                summary={shelf.summary}
+                onOpen={() => pick(shelf.id)}
+              />
+            ))}
+            {grouped.uncategorized.items.length > 0 ? (
+              <CategoryRow
+                name={t('categories.uncategorized')}
+                items={grouped.uncategorized.items}
+                summary={grouped.uncategorized.summary}
+              />
+            ) : null}
+          </div>
         ) : shown.length === 0 ? (
           <EmptyState title={t('categories.empty.title')} body={t('categories.empty.body')} />
         ) : (

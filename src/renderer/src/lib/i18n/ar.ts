@@ -232,6 +232,10 @@ export const ar: Dictionary = {
   'categories.newName': 'اسم التصنيف',
   'categories.empty.title': 'لا شيء في هذا التصنيف',
   'categories.empty.body': 'افتح عنوانًا من مكتبتك لإضافته هنا.',
+  'categories.view.grid': 'شبكة',
+  'categories.view.folders': 'مجلدات',
+  'categories.uncategorized': 'غير مصنّف',
+  'categories.openFolder': 'فتح المجلد ←',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'تغيير المصدر…',
