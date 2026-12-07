@@ -2,9 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadUtility } from './helpers.mjs'
 
-const { summarizeShelf, countTitlesByCategory, groupLibraryByCategory } = await loadUtility(
-  '../src/renderer/src/lib/library/shelves.ts',
-)
+const {
+  summarizeShelf,
+  countTitlesByCategory,
+  groupLibraryByCategory,
+  reorderTargetPosition,
+  isDuplicateCategoryName,
+} = await loadUtility('../src/renderer/src/lib/library/shelves.ts')
 
 const library = [
   { id: 1, unreadCount: 3, chapters: { totalCount: 10 }, categories: { nodes: [{ id: 2 }, { id: 3 }] } },
@@ -46,4 +50,29 @@ test('groupLibraryByCategory preserves category order, duplicates multi-category
     [3],
   )
   assert.deepEqual(grouped.uncategorized.summary, { titles: 1, chapters: 5, unread: 5 })
+})
+
+test('reorderTargetPosition uses neighbor server order and respects bounds', () => {
+  // Orders start at 2 when a hidden empty restored "Default" sits at order 1.
+  const ordered = [
+    { id: 2, order: 2 },
+    { id: 3, order: 3 },
+    { id: 4, order: 4 },
+  ]
+  assert.equal(reorderTargetPosition(ordered, 0, -1), null)
+  assert.equal(reorderTargetPosition(ordered, 2, 1), null)
+  assert.equal(reorderTargetPosition(ordered, 1, -1), 2)
+  assert.equal(reorderTargetPosition(ordered, 1, 1), 4)
+  assert.equal(reorderTargetPosition([{ id: 1, order: 0 }, { id: 2, order: 1 }], 1, -1), 1)
+})
+
+test('isDuplicateCategoryName ignores the category being renamed and compares case-insensitively', () => {
+  const cats = [
+    { id: 1, name: 'Action' },
+    { id: 2, name: 'Sci-Fi' },
+  ]
+  assert.equal(isDuplicateCategoryName(cats, 'action', 1), false)
+  assert.equal(isDuplicateCategoryName(cats, 'sci-fi', 1), true)
+  assert.equal(isDuplicateCategoryName(cats, '  SCI-FI ', 1), true)
+  assert.equal(isDuplicateCategoryName(cats, 'Drama', 1), false)
 })
