@@ -278,7 +278,8 @@ export const en: Dictionary = {
   'categories.rename': 'Rename',
   'categories.save': 'Save',
   'categories.cancel': 'Cancel',
-  'categories.duplicate': 'A category with that name already exists.',
+  'categories.duplicate': 'A category with that name already exists — please choose a different name.',
+  'categories.reserved': '"{name}" can’t be used — please choose a different name.',
   'categories.moveUp': 'Move up',
   'categories.moveDown': 'Move down',
 

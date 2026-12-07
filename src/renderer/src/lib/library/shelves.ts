@@ -115,15 +115,28 @@ export function reorderTargetPosition(
   return Math.max(1, neighbor.order)
 }
 
-/** Case-insensitive duplicate check when renaming a category. */
-export function isDuplicateCategoryName(
+export type CategoryNameIssue = 'reserved' | 'duplicate'
+
+/**
+ * Checks whether a category name collides with the built-in "Default" shelf
+ * or an existing category (case-insensitively).
+ *
+ * Suwayomi's `updateCategory` mutation does not reject the built-in "Default"
+ * name the way `createCategory` does, and both creation and rename benefit
+ * from distinguishing reserved names from duplicates instead of failing
+ * silently or hiding an empty category.
+ */
+export function validateCategoryName(
   categories: readonly { id: number; name: string }[],
   candidate: string,
   ignoreId?: number,
-): boolean {
+  reservedNames: readonly string[] = ['Default'],
+): CategoryNameIssue | null {
   const needle = candidate.trim().toLocaleLowerCase()
-  if (!needle) return false
-  return categories.some(
-    (c) => c.id !== ignoreId && c.name.trim().toLocaleLowerCase() === needle,
-  )
+  if (!needle) return null
+  if (reservedNames.some((name) => name.trim().toLocaleLowerCase() === needle)) return 'reserved'
+  if (categories.some((c) => c.id !== ignoreId && c.name.trim().toLocaleLowerCase() === needle)) {
+    return 'duplicate'
+  }
+  return null
 }

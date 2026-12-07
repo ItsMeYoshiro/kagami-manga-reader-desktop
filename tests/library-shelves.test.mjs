@@ -7,7 +7,7 @@ const {
   countTitlesByCategory,
   groupLibraryByCategory,
   reorderTargetPosition,
-  isDuplicateCategoryName,
+  validateCategoryName,
 } = await loadUtility('../src/renderer/src/lib/library/shelves.ts')
 
 const library = [
@@ -66,13 +66,17 @@ test('reorderTargetPosition uses neighbor server order and respects bounds', () 
   assert.equal(reorderTargetPosition([{ id: 1, order: 0 }, { id: 2, order: 1 }], 1, -1), 1)
 })
 
-test('isDuplicateCategoryName ignores the category being renamed and compares case-insensitively', () => {
+test('validateCategoryName distinguishes reserved built-in names from duplicates and ignores the category being renamed', () => {
   const cats = [
     { id: 1, name: 'Action' },
     { id: 2, name: 'Sci-Fi' },
   ]
-  assert.equal(isDuplicateCategoryName(cats, 'action', 1), false)
-  assert.equal(isDuplicateCategoryName(cats, 'sci-fi', 1), true)
-  assert.equal(isDuplicateCategoryName(cats, '  SCI-FI ', 1), true)
-  assert.equal(isDuplicateCategoryName(cats, 'Drama', 1), false)
+  assert.equal(validateCategoryName(cats, 'action', 1), null)
+  assert.equal(validateCategoryName(cats, 'action'), 'duplicate')
+  assert.equal(validateCategoryName(cats, 'sci-fi', 1), 'duplicate')
+  assert.equal(validateCategoryName(cats, '  SCI-FI ', 1), 'duplicate')
+  assert.equal(validateCategoryName(cats, 'Drama', 1), null)
+  assert.equal(validateCategoryName(cats, 'Default', 1), 'reserved')
+  assert.equal(validateCategoryName(cats, '  default ', 1), 'reserved')
+  assert.equal(validateCategoryName(cats, 'Padrão', 1, ['Default', 'Padrão']), 'reserved')
 })
