@@ -3599,6 +3599,22 @@ export type CreateCategoryMutationVariables = Exact<{
 
 export type CreateCategoryMutation = { createCategory: { category: { id: number, name: string } } | null };
 
+export type UpdateCategoryMutationVariables = Exact<{
+  id: Scalars['Int']['input'];
+  name: Scalars['String']['input'];
+}>;
+
+
+export type UpdateCategoryMutation = { updateCategory: { category: { id: number, name: string } } | null };
+
+export type UpdateCategoryOrderMutationVariables = Exact<{
+  id: Scalars['Int']['input'];
+  position: Scalars['Int']['input'];
+}>;
+
+
+export type UpdateCategoryOrderMutation = { updateCategoryOrder: { categories: Array<{ id: number, order: number }> } | null };
+
 export type UpdateMangaCategoriesMutationVariables = Exact<{
   id: Scalars['Int']['input'];
   add?: InputMaybe<Array<Scalars['Int']['input']> | Scalars['Int']['input']>;

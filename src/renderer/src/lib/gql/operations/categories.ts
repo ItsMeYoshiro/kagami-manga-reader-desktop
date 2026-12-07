@@ -32,6 +32,28 @@ export const CREATE_CATEGORY_MUTATION = gql`
   }
 `
 
+export const UPDATE_CATEGORY_MUTATION = gql`
+  mutation UpdateCategory($id: Int!, $name: String!) {
+    updateCategory(input: { id: $id, patch: { name: $name } }) {
+      category {
+        id
+        name
+      }
+    }
+  }
+`
+
+export const UPDATE_CATEGORY_ORDER_MUTATION = gql`
+  mutation UpdateCategoryOrder($id: Int!, $position: Int!) {
+    updateCategoryOrder(input: { id: $id, position: $position }) {
+      categories {
+        id
+        order
+      }
+    }
+  }
+`
+
 export const UPDATE_MANGA_CATEGORIES_MUTATION = gql`
   mutation UpdateMangaCategories($id: Int!, $add: [Int!], $remove: [Int!]) {
     updateMangaCategories(

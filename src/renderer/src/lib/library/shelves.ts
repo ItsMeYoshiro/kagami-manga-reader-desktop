@@ -96,3 +96,34 @@ export function groupLibraryByCategory<T extends ShelfManga>(
     },
   }
 }
+
+/**
+ * Target `position` for Suwayomi's `updateCategoryOrder` when moving a visible
+ * category one step up (-1) or down (+1).
+ *
+ * Uses the neighbor's actual server `order` (clamped to >= 1, since Suwayomi
+ * rejects `position <= 0`) rather than the visible array index, so hidden
+ * categories such as an empty restored "Default" do not cause off-by-one jumps.
+ */
+export function reorderTargetPosition(
+  categories: readonly { id: number; order: number }[],
+  index: number,
+  direction: -1 | 1,
+): number | null {
+  const neighbor = categories[index + direction]
+  if (index < 0 || index >= categories.length || !neighbor) return null
+  return Math.max(1, neighbor.order)
+}
+
+/** Case-insensitive duplicate check when renaming a category. */
+export function isDuplicateCategoryName(
+  categories: readonly { id: number; name: string }[],
+  candidate: string,
+  ignoreId?: number,
+): boolean {
+  const needle = candidate.trim().toLocaleLowerCase()
+  if (!needle) return false
+  return categories.some(
+    (c) => c.id !== ignoreId && c.name.trim().toLocaleLowerCase() === needle,
+  )
+}
