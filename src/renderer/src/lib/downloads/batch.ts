@@ -129,21 +129,38 @@ export function failedQueueIds(
   return queue.filter((item) => item.state === 'ERROR').map((item) => item.chapter.id)
 }
 
+export interface DownloadUpdateResult<T> {
+  queue: T[]
+  /**
+   * True when a non-QUEUED delta named a chapter absent from the local queue.
+   *
+   * Suwayomi coalesces updates on a 1s sample, so a chapter enqueued elsewhere
+   * (auto-download or another client) can arrive as PROGRESS first without a
+   * preceding QUEUED event. Rather than guessing whether the chapter is newly
+   * active or a late event from a cancelled download, the caller reconciles
+   * against the server's authoritative snapshot.
+   */
+  needsRefresh: boolean
+}
+
 /**
  * Applies subscription deltas to the current download queue.
  *
- * Only QUEUED may add an unseen chapter to the queue. PROGRESS, STOPPED,
- * PAUSED, POSITION and ERROR only update entries already present — otherwise a
- * late event emitted by an active download right after cancellation resurrects
- * the removed chapter as stuck in "Queued".
+ * Only QUEUED may add an unseen chapter directly. Other deltas for chapters
+ * not in the local queue leave the list untouched (so a late event after
+ * cancellation never resurrects a ghost row) and flag `needsRefresh` so the
+ * provider pulls the authoritative snapshot from the server.
  */
 export function applyDownloadUpdates<
   T extends { position: number; chapter: { id: number } },
 >(
   current: readonly T[],
   updates: readonly { type: string; download?: T | null }[],
-): T[] {
+): DownloadUpdateResult<T> {
   const byId = new Map(current.map((item) => [item.chapter.id, item]))
+  const removedInBatch = new Set<number>()
+  let needsRefresh = false
+
   for (const u of updates) {
     const item = u.download
     if (!item) continue
@@ -152,13 +169,22 @@ export function applyDownloadUpdates<
       case 'DEQUEUED':
       case 'FINISHED':
         byId.delete(id)
+        removedInBatch.add(id)
         break
       case 'QUEUED':
+        removedInBatch.delete(id)
         byId.set(id, item)
         break
       default:
-        if (byId.has(id)) byId.set(id, item)
+        if (byId.has(id)) {
+          byId.set(id, item)
+        } else if (!removedInBatch.has(id)) {
+          needsRefresh = true
+        }
     }
   }
-  return [...byId.values()].sort((a, b) => a.position - b.position)
+  return {
+    queue: [...byId.values()].sort((a, b) => a.position - b.position),
+    needsRefresh,
+  }
 }

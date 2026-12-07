@@ -59,14 +59,20 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
   // `initial`; the rest carry only deltas. Without this marker, applying deltas
   // on top of stale state would let the queue drift away from reality.
   const hasSnapshot = useRef(false)
+  const queueRef = useRef<QueueItem[]>([])
+
+  const applyQueue = useCallback((next: QueueItem[]) => {
+    queueRef.current = next
+    setQueue(next)
+  }, [])
 
   const refresh = useCallback(async (): Promise<QueueItem[]> => {
     const r = await request<DownloadStatusQuery>(DOWNLOAD_STATUS_QUERY)
     const next = r.downloadStatus?.queue ?? []
-    setQueue(next)
+    applyQueue(next)
     setDownloaderRunning(r.downloadStatus?.state === 'STARTED')
     return next
-  }, [])
+  }, [applyQueue])
 
   useEffect(() => {
     const unsubscribe = subscribe<DownloadStatusChangedSubscription>(
@@ -92,13 +98,18 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
 
           if (!hasSnapshot.current) {
             hasSnapshot.current = true
-            setQueue(d.initial ?? [])
+            applyQueue(d.initial ?? [])
             return
           }
 
           if (d.updates.length === 0) return
 
-          setQueue((current) => applyDownloadUpdates(current, d.updates))
+          const { queue: nextQueue, needsRefresh } = applyDownloadUpdates(
+            queueRef.current,
+            d.updates,
+          )
+          applyQueue(nextQueue)
+          if (needsRefresh) void refresh()
 
           // A finished chapter now exists on disk: the screens that show
           // `isDownloaded` need to know.
@@ -111,7 +122,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
     )
 
     return unsubscribe
-  }, [qc, refresh])
+  }, [qc, refresh, applyQueue])
 
   const value = useMemo<Downloads>(
     () => ({
