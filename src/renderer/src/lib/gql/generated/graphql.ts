@@ -3766,7 +3766,7 @@ export type UpdateExtensionMutation = { updateExtension: { extension: { pkgName:
 export type LibraryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type LibraryQuery = { mangas: { nodes: Array<{ id: number, title: string, thumbnailUrl: string | null, unreadCount: number, downloadCount: number, categories: { nodes: Array<{ id: number }> }, chapters: { totalCount: number }, lastReadChapter: { id: number, name: string } | null }> } };
+export type LibraryQuery = { mangas: { nodes: Array<{ id: number, title: string, thumbnailUrl: string | null, inLibraryAt: string, status: MangaStatus, unreadCount: number, downloadCount: number, source: { displayName: string, lang: string } | null, categories: { nodes: Array<{ id: number }> }, chapters: { totalCount: number }, lastReadChapter: { id: number, name: string, isRead: boolean, lastPageRead: number, lastReadAt: string } | null }> } };
 
 export type SetInLibraryMutationVariables = Exact<{
   id: Scalars['Int']['input'];

@@ -7,8 +7,14 @@ export const LIBRARY_QUERY = gql`
         id
         title
         thumbnailUrl
+        inLibraryAt
+        status
         unreadCount
         downloadCount
+        source {
+          displayName
+          lang
+        }
         categories {
           nodes {
             id
@@ -22,6 +28,9 @@ export const LIBRARY_QUERY = gql`
         lastReadChapter {
           id
           name
+          isRead
+          lastPageRead
+          lastReadAt
         }
       }
     }
