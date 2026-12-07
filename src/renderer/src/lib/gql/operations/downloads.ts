@@ -80,9 +80,9 @@ export const DOWNLOAD_STATUS_SUBSCRIPTION = gql`
   }
 `
 
-export const ENQUEUE_DOWNLOAD_MUTATION = gql`
-  mutation EnqueueDownload($id: Int!) {
-    enqueueChapterDownload(input: { id: $id }) {
+export const ENQUEUE_DOWNLOADS_MUTATION = gql`
+  mutation EnqueueDownloads($ids: [Int!]!) {
+    enqueueChapterDownloads(input: { ids: $ids }) {
       downloadStatus {
         state
       }

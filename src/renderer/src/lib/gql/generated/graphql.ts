@@ -3620,12 +3620,12 @@ export type DownloadStatusChangedSubscriptionVariables = Exact<{
 
 export type DownloadStatusChangedSubscription = { downloadStatusChanged: { state: DownloaderState, omittedUpdates: boolean, initial: Array<{ position: number, progress: number, state: DownloadState, tries: number, chapter: { id: number, name: string, chapterNumber: number, mangaId: number }, manga: { id: number, title: string, thumbnailUrl: string | null } }> | null, updates: Array<{ type: DownloadUpdateType, download: { position: number, progress: number, state: DownloadState, tries: number, chapter: { id: number, name: string, chapterNumber: number, mangaId: number }, manga: { id: number, title: string, thumbnailUrl: string | null } } }> } };
 
-export type EnqueueDownloadMutationVariables = Exact<{
-  id: Scalars['Int']['input'];
+export type EnqueueDownloadsMutationVariables = Exact<{
+  ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
 }>;
 
 
-export type EnqueueDownloadMutation = { enqueueChapterDownload: { downloadStatus: { state: DownloaderState } } | null };
+export type EnqueueDownloadsMutation = { enqueueChapterDownloads: { downloadStatus: { state: DownloaderState } } | null };
 
 export type DequeueDownloadsMutationVariables = Exact<{
   ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
