@@ -5,21 +5,22 @@ import { request } from '@/lib/gql/client'
 import { chapterLabel, errorMessage, formatDate } from '@/lib/format'
 import { useDownloads } from '@/lib/downloads/DownloadsProvider'
 import {
-  chaptersToDownload,
-  downloadedChapterIds,
-  filterChapters,
   partitionSelection,
-  queuedChapterIds,
   toggleSelectionRange,
-  type ChapterFilters,
 } from '@/lib/downloads/batch'
 import { cancelDownloads, retryDownloads } from '@/lib/downloads/actions'
+import {
+  activeChapterFilterCount,
+  queryChapters,
+  scopedChapterDownloadTargets,
+} from '@/lib/chapters/controls'
+import { resetChapterFilters, useChapterView } from '@/lib/chapters/viewStore'
+import { ChapterViewMenu } from '@/components/ChapterViewMenu'
 import { Button, ErrorNote, IconButton } from '@/components/ui'
 import {
   CheckIcon,
   CloseIcon,
   DownloadIcon,
-  FilterIcon,
   RefreshIcon,
   TrashIcon,
 } from '@/components/ui/Icons'
@@ -32,8 +33,6 @@ import {
 import type { MangaDetailQuery, UpdateChapterMutation } from '@/lib/gql/generated/graphql'
 
 type Chapter = NonNullable<MangaDetailQuery['manga']>['chapters']['nodes'][number]
-
-const NO_FILTERS: ChapterFilters = { downloadedOnly: false }
 
 export function ChapterList({
   mangaId,
@@ -52,12 +51,11 @@ export function ChapterList({
 }): React.ReactNode {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const { t, tp } = useLanguage()
+  const { t, tp, language } = useLanguage()
   const { byChapter, refresh } = useDownloads()
+  const { filters, sort, display } = useChapterView()
 
   const [menuOpen, setMenuOpen] = useState(false)
-  const [filterOpen, setFilterOpen] = useState(false)
-  const [filters, setFilters] = useState<ChapterFilters>(NO_FILTERS)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(() => new Set())
   const [pendingIds, setPendingIds] = useState<Set<number>>(() => new Set())
@@ -82,11 +80,9 @@ export function ChapterList({
     anchorId.current = null
   }
 
-  // Navigating to a different title must not carry selection or filter state across.
+  // Navigating to a different title must not carry selection state across.
   useEffect(() => {
     setMenuOpen(false)
-    setFilterOpen(false)
-    setFilters(NO_FILTERS)
     setSelecting(false)
     setSelected(new Set())
     setPendingIds(new Set())
@@ -149,33 +145,28 @@ export function ChapterList({
     onSettled: (_data, _err, ids) => markPending(ids, false),
   })
 
-  const visibleChapters = useMemo(() => filterChapters(chapters, filters), [chapters, filters])
+  const visibleChapters = useMemo(
+    () => queryChapters(chapters, { filters, sort, locale: language }),
+    [chapters, filters, sort, language],
+  )
   const visibleIds = useMemo(() => visibleChapters.map((c) => c.id), [visibleChapters])
   const queuedIds = useMemo(() => new Set(byChapter.keys()), [byChapter])
 
-  const unreadToDownload = useMemo(
-    () => chaptersToDownload(chapters, queuedIds, 'unread'),
-    [chapters, queuedIds],
-  )
-  const allToDownload = useMemo(
-    () => chaptersToDownload(chapters, queuedIds, 'all'),
-    [chapters, queuedIds],
-  )
-  const visibleUnreadToDownload = useMemo(
-    () => chaptersToDownload(visibleChapters, queuedIds, 'unread'),
+  const targets = useMemo(
+    () => scopedChapterDownloadTargets(visibleChapters, queuedIds),
     [visibleChapters, queuedIds],
   )
-  const downloadedInList = useMemo(() => downloadedChapterIds(chapters), [chapters])
-  const queuedInList = useMemo(
-    () => queuedChapterIds(chapters, queuedIds),
-    [chapters, queuedIds],
-  )
+  const {
+    downloadUnread: unreadToDownload,
+    downloadAll: allToDownload,
+    cancelQueued: queuedInList,
+    deleteDownloaded: downloadedInList,
+  } = targets
+  const filtered = activeChapterFilterCount(filters) > 0
   const selection = useMemo(
     () => partitionSelection(visibleChapters, selected, queuedIds),
     [visibleChapters, selected, queuedIds],
   )
-
-  const activeFilterCount = filters.downloadedOnly ? 1 : 0
 
   const toggleSelected = (id: number, shiftKey: boolean): void => {
     setSelected((prev) => toggleSelectionRange(visibleIds, prev, anchorId.current, id, shiftKey))
@@ -195,10 +186,10 @@ export function ChapterList({
           </span>
           <button
             onClick={() => {
-              setSelected(new Set(visibleUnreadToDownload))
+              setSelected(new Set(unreadToDownload))
               anchorId.current = null
             }}
-            disabled={visibleUnreadToDownload.length === 0}
+            disabled={unreadToDownload.length === 0}
             className="rounded-full px-2.5 py-1 text-xs text-txt2 transition hover:bg-raised2 hover:text-txt disabled:pointer-events-none disabled:opacity-40"
           >
             {t('chapters.bulk.selectUnread')}
@@ -281,6 +272,11 @@ export function ChapterList({
         <div className="flex flex-wrap items-center gap-2 px-6 py-3">
           <h2 className="font-display text-[15px] text-txt">
             {tp('manga.chapters', chapters.length)}
+            {filtered ? (
+              <span className="tnum ms-2 text-xs font-normal text-txt3">
+                ({visibleChapters.length}/{chapters.length})
+              </span>
+            ) : null}
           </h2>
           {fetching ? <span className="text-xs text-txt3">{t('manga.fetching')}</span> : null}
 
@@ -288,61 +284,13 @@ export function ChapterList({
 
           {chapters.length > 0 ? (
             <>
-              <div className="relative">
-                <Button
-                  tone="ghost"
-                  small
-                  onClick={() => {
-                    setMenuOpen(false)
-                    setFilterOpen((v) => !v)
-                  }}
-                  title={t('chapters.filter.title')}
-                >
-                  <FilterIcon />
-                  {activeFilterCount > 0
-                    ? t('filters.buttonCount', { n: activeFilterCount })
-                    : t('filters.button')}
-                </Button>
-
-                {filterOpen ? (
-                  <>
-                    <button
-                      aria-label={t('filters.close')}
-                      onClick={() => setFilterOpen(false)}
-                      className="fixed inset-0 z-10 cursor-default"
-                    />
-                    <div className="absolute end-0 z-20 mt-2 w-68 rounded-panel bg-raised p-3 shadow-2xl shadow-black/60 ring-1 ring-line">
-                      <label className="flex cursor-pointer items-start gap-2.5 rounded-card px-2 py-2 transition hover:bg-raised2">
-                        <input
-                          type="checkbox"
-                          checked={filters.downloadedOnly}
-                          onChange={(e) =>
-                            setFilters((f) => ({ ...f, downloadedOnly: e.target.checked }))
-                          }
-                          className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
-                        />
-                        <span className="min-w-0">
-                          <span className="block text-[13px] text-txt">
-                            {t('chapters.filter.downloadedOnly')}
-                          </span>
-                          <span className="block text-[11px] leading-snug text-txt3">
-                            {t('chapters.filter.downloadedOnlyHelp')}
-                          </span>
-                        </span>
-                      </label>
-                    </div>
-                  </>
-                ) : null}
-              </div>
+              <ChapterViewMenu />
 
               <div className="relative">
                 <Button
                   tone="ghost"
                   small
-                  onClick={() => {
-                    setFilterOpen(false)
-                    setMenuOpen((v) => !v)
-                  }}
+                  onClick={() => setMenuOpen((v) => !v)}
                   disabled={bulkBusy}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
@@ -473,7 +421,7 @@ export function ChapterList({
         <p className="px-6 py-4 text-[13px] text-txt3">
           {t('chapters.filter.empty')}{' '}
           <button
-            onClick={() => setFilters(NO_FILTERS)}
+            onClick={resetChapterFilters}
             className="font-medium text-accent hover:underline"
           >
             {t('chapters.filter.clear')}
@@ -526,17 +474,38 @@ export function ChapterList({
                   )}
 
                   <span className="min-w-0 flex-1">
-                    <span
-                      className={`block truncate text-[13px] ${c.isRead ? 'text-txt3' : 'text-txt'}`}
-                      title={c.name}
-                    >
-                      {c.name}
-                    </span>
+                    {display.titleMode === 'chapterNumber' && c.chapterNumber >= 0 ? (
+                      <span
+                        className={`tnum block truncate text-[13px] ${c.isRead ? 'text-txt3' : 'text-txt'}`}
+                        title={c.name}
+                      >
+                        {chapterLabel(c.chapterNumber)}
+                      </span>
+                    ) : (
+                      <span
+                        className={`block truncate text-[13px] ${c.isRead ? 'text-txt3' : 'text-txt'}`}
+                        title={c.name}
+                      >
+                        {c.name}
+                      </span>
+                    )}
                     <span className="mt-0.5 flex gap-2 text-[11px] text-txt3">
-                      <span className="tnum">{chapterLabel(c.chapterNumber)}</span>
-                      {c.scanlator ? <span className="truncate">· {c.scanlator}</span> : null}
+                      {display.titleMode === 'source' || c.chapterNumber < 0 ? (
+                        <span className="tnum">{chapterLabel(c.chapterNumber)}</span>
+                      ) : null}
+                      {c.scanlator ? (
+                        <span className="truncate">
+                          {display.titleMode === 'source' || c.chapterNumber < 0 ? '· ' : ''}
+                          {c.scanlator}
+                        </span>
+                      ) : null}
                       {formatDate(c.uploadDate) ? (
-                        <span className="tnum">· {formatDate(c.uploadDate)}</span>
+                        <span className="tnum">
+                          {display.titleMode === 'source' || c.chapterNumber < 0 || c.scanlator
+                            ? '· '
+                            : ''}
+                          {formatDate(c.uploadDate)}
+                        </span>
                       ) : null}
                       {/* Partial progress only means something if it is unfinished. */}
                       {!c.isRead && c.lastPageRead > 0 ? (
