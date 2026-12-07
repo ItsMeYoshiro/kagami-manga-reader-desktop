@@ -130,6 +130,8 @@ export const ar: Dictionary = {
   'manga.chapters_many': '{n} فصلًا',
   'manga.fetching': 'جارٍ جلب المحتوى من المصدر…',
   'chapters.empty': 'لم تُعثر على فصول.',
+  'chapters.noChapters': 'لم يُعثر على فصول في هذا المصدر. قد يكون العمل مرخّصًا أو محذوفًا أو غير متوفر بهذه اللغة.',
+  'chapters.retry': 'إعادة المحاولة',
   'chapters.label': 'الفصل {n}',
   'chapters.page': '· ص. {n}',
   'chapters.pageOf': '· ص. {n}/{total}',

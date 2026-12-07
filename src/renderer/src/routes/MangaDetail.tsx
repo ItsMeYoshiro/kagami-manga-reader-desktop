@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assetUrl, request } from '@/lib/gql/client'
-import { statusLabel } from '@/lib/format'
+import { isNoChaptersError } from '@/lib/errors'
+import { errorMessage, statusLabel } from '@/lib/format'
 import { ChapterList } from '@/components/ChapterList'
 import { MangaCategories } from '@/components/MangaCategories'
 import { SourceMigration } from '@/components/SourceMigration'
@@ -45,12 +46,19 @@ export function MangaDetail(): React.ReactNode {
       request<FetchMangaAndChaptersMutation>(FETCH_MANGA_AND_CHAPTERS_MUTATION, {
         id: mangaId,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['manga', mangaId] }),
+    // Refresh even on a partial GraphQL error: Suwayomi often initializes the
+    // title metadata before the extension reports "No chapters found".
+    onSettled: () => qc.invalidateQueries({ queryKey: ['manga', mangaId] }),
   })
 
   // Guard against re-firing: without it, a manga the source keeps returning as
   // uninitialised would loop forever.
   const hydrateAttempted = useRef(false)
+  const { reset: resetHydrate } = hydrate
+  useEffect(() => {
+    hydrateAttempted.current = false
+    resetHydrate()
+  }, [mangaId, resetHydrate])
   useEffect(() => {
     if (!manga || hydrateAttempted.current) return
     if (!manga.initialized || manga.chapters.nodes.length === 0) {
@@ -72,7 +80,7 @@ export function MangaDetail(): React.ReactNode {
     return <p className="p-8 text-[13px] text-txt3">{t('manga.loading')}</p>
   }
   if (detail.error) {
-    return <ErrorNote>{(detail.error as Error).message}</ErrorNote>
+    return <ErrorNote>{errorMessage(detail.error)}</ErrorNote>
   }
   if (!manga) {
     return <p className="p-8 text-[13px] text-txt3">{t('manga.notFound')}</p>
@@ -89,6 +97,9 @@ export function MangaDetail(): React.ReactNode {
   // chapter left halfway wins over older ones that were skipped.
   const resume = chapterToResume(chapters)
   const started = read > 0 || (resume !== undefined && resume.lastPageRead > 0)
+
+  const noChapters = hydrate.isError && isNoChaptersError(hydrate.error)
+  const hydrateError = hydrate.isError && !noChapters ? errorMessage(hydrate.error) : null
 
   return (
     <div className="h-full overflow-y-auto">
@@ -224,7 +235,9 @@ export function MangaDetail(): React.ReactNode {
           mangaId={mangaId}
           chapters={chapters}
           fetching={hydrate.isPending}
-          error={hydrate.isError ? (hydrate.error as Error).message : null}
+          error={hydrateError}
+          noChapters={noChapters}
+          onRetry={() => hydrate.mutate()}
         />
       </div>
     </div>

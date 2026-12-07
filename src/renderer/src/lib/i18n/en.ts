@@ -149,6 +149,8 @@ export const en: Dictionary = {
 
   // --- chapter list --------------------------------------------------------
   'chapters.empty': 'No chapters found.',
+  'chapters.noChapters': 'No chapters found on this source. The title may be licensed, removed, or unavailable in this language.',
+  'chapters.retry': 'Try again',
   'chapters.label': 'Ch. {n}',
   'chapters.page': '· p. {n}',
   'chapters.pageOf': '· p. {n}/{total}',
