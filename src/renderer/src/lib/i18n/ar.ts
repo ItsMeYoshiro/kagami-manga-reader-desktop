@@ -208,7 +208,8 @@ export const ar: Dictionary = {
   'categories.rename': 'إعادة التسمية',
   'categories.save': 'حفظ',
   'categories.cancel': 'إلغاء',
-  'categories.duplicate': 'يوجد تصنيف بهذا الاسم بالفعل.',
+  'categories.duplicate': 'يوجد تصنيف بهذا الاسم بالفعل — يرجى اختيار اسم آخر.',
+  'categories.reserved': 'لا يمكن استخدام «{name}» — يرجى اختيار اسم آخر.',
   'categories.moveUp': 'تحريك لأعلى',
   'categories.moveDown': 'تحريك لأسفل',
 

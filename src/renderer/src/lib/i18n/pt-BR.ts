@@ -252,7 +252,8 @@ export const ptBR = {
   'categories.rename': 'Renomear',
   'categories.save': 'Salvar',
   'categories.cancel': 'Cancelar',
-  'categories.duplicate': 'Já existe uma categoria com esse nome.',
+  'categories.duplicate': 'Já existe uma categoria com esse nome — escolha outro nome.',
+  'categories.reserved': '"{name}" não pode ser usado — escolha outro nome.',
   'categories.moveUp': 'Mover para cima',
   'categories.moveDown': 'Mover para baixo',
 

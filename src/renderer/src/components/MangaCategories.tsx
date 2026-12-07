@@ -6,10 +6,12 @@ import {
   UPDATE_MANGA_CATEGORIES_MUTATION,
 } from '@/lib/gql/operations/categories'
 import type {
+  CategoriesQuery,
   CreateCategoryMutation,
   UpdateMangaCategoriesMutation,
 } from '@/lib/gql/generated/graphql'
 import { useCategories } from '@/lib/queries'
+import { validateCategoryName, type CategoryNameIssue } from '@/lib/library/shelves'
 import { FilterChip, SearchField } from '@/components/ui'
 import { errorMessage } from '@/lib/format'
 import { useT } from '@/lib/i18n'
@@ -33,6 +35,7 @@ export function MangaCategories({
   const categories = useCategories().data ?? []
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
+  const [nameIssue, setNameIssue] = useState<CategoryNameIssue | null>(null)
 
   const refresh = (): void => {
     void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
@@ -67,6 +70,7 @@ export function MangaCategories({
     },
     onSuccess: () => {
       setName('')
+      setNameIssue(null)
       setNaming(false)
     },
     onSettled: () => {
@@ -75,19 +79,26 @@ export function MangaCategories({
     },
   })
 
+  const builtInName =
+    qc.getQueryData<CategoriesQuery>(['categories'])?.categories.nodes.find((c) => c.default)
+      ?.name ?? 'Default'
+
   const submit = (): void => {
     const trimmed = name.trim()
     if (!trimmed) return
-    // Suwayomi would accept the duplicate; two shelves with one name only confuse.
-    if (categories.some((c) => c.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase())) {
-      setNaming(false)
-      setName('')
+    const reserved = builtInName === 'Default' ? ['Default'] : ['Default', builtInName]
+    // Suwayomi accepts duplicate names and rejects "Default" with a raw server
+    // error; validate here so the user gets a clear message and can edit inline.
+    const issue = validateCategoryName(categories, trimmed, undefined, reserved)
+    if (issue) {
+      setNameIssue(issue)
       return
     }
+    setNameIssue(null)
     create.mutate(trimmed)
   }
 
-  const error = toggle.error ?? create.error
+  const serverError = toggle.error ?? create.error
 
   return (
     <div className="mt-4">
@@ -117,35 +128,56 @@ export function MangaCategories({
               autoFocus
               aria-label={t('categories.newName')}
               placeholder={t('categories.newName')}
-              className="w-40 py-1.5 text-xs"
+              className={`w-40 py-1.5 text-xs ${
+                nameIssue ? 'ring-danger/70 focus:ring-danger/70' : ''
+              }`}
               maxLength={50}
               value={name}
               disabled={create.isPending}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value)
+                setNameIssue(null)
+                if (create.error) create.reset()
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   e.stopPropagation()
                   setNaming(false)
                   setName('')
+                  setNameIssue(null)
                 }
               }}
               onBlur={() => {
-                if (!name.trim()) setNaming(false)
+                if (!name.trim()) {
+                  setNaming(false)
+                  setNameIssue(null)
+                }
               }}
             />
           </form>
         ) : (
           <button
-            onClick={() => setNaming(true)}
+            onClick={() => {
+              create.reset()
+              setNameIssue(null)
+              setNaming(true)
+            }}
             className="rounded-full px-3 py-1.5 text-xs text-txt3 transition hover:bg-raised2 hover:text-txt"
           >
             {t('categories.new')}
           </button>
         )}
       </div>
-      {error ? (
-        <p role="alert" className="mt-2 text-xs text-danger">
-          {errorMessage(error)}
+      {nameIssue || serverError ? (
+        <p
+          role="alert"
+          className="mt-2.5 rounded-card bg-danger/10 px-3 py-2 text-xs leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
+        >
+          {nameIssue === 'reserved'
+            ? t('categories.reserved', { name: builtInName })
+            : nameIssue === 'duplicate'
+              ? t('categories.duplicate')
+              : errorMessage(serverError)}
         </p>
       ) : null}
     </div>

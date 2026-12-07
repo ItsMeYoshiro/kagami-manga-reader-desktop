@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useCategories } from '@/lib/queries'
-import { isDuplicateCategoryName, reorderTargetPosition } from '@/lib/library/shelves'
+import {
+  reorderTargetPosition,
+  validateCategoryName,
+  type CategoryNameIssue,
+} from '@/lib/library/shelves'
 import {
   UPDATE_CATEGORY_MUTATION,
   UPDATE_CATEGORY_ORDER_MUTATION,
 } from '@/lib/gql/operations/categories'
 import type {
+  CategoriesQuery,
   UpdateCategoryMutation,
   UpdateCategoryOrderMutation,
 } from '@/lib/gql/generated/graphql'
@@ -35,7 +40,7 @@ export function CategoryManagerDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
-  const [duplicate, setDuplicate] = useState(false)
+  const [nameIssue, setNameIssue] = useState<CategoryNameIssue | null>(null)
 
   useEffect(() => {
     const d = dialog.current
@@ -47,7 +52,7 @@ export function CategoryManagerDialog({
   const resetEdit = (): void => {
     setEditingId(null)
     setDraft('')
-    setDuplicate(false)
+    setNameIssue(null)
   }
 
   const refresh = (): void => {
@@ -77,8 +82,12 @@ export function CategoryManagerDialog({
     rename.reset()
     setEditingId(id)
     setDraft(currentName)
-    setDuplicate(false)
+    setNameIssue(null)
   }
+
+  const builtInName =
+    qc.getQueryData<CategoriesQuery>(['categories'])?.categories.nodes.find((c) => c.default)
+      ?.name ?? 'Default'
 
   const submitRename = (id: number, currentName: string): void => {
     const trimmed = draft.trim()
@@ -86,11 +95,13 @@ export function CategoryManagerDialog({
       resetEdit()
       return
     }
-    if (isDuplicateCategoryName(categories, trimmed, id)) {
-      setDuplicate(true)
+    const reserved = builtInName === 'Default' ? ['Default'] : ['Default', builtInName]
+    const issue = validateCategoryName(categories, trimmed, id, reserved)
+    if (issue) {
+      setNameIssue(issue)
       return
     }
-    setDuplicate(false)
+    setNameIssue(null)
     rename.mutate({ id, name: trimmed })
   }
 
@@ -147,7 +158,7 @@ export function CategoryManagerDialog({
                       disabled={busy}
                       onChange={(e) => {
                         setDraft(e.target.value)
-                        setDuplicate(false)
+                        setNameIssue(null)
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') {
@@ -156,7 +167,9 @@ export function CategoryManagerDialog({
                           resetEdit()
                         }
                       }}
-                      className="min-w-0 flex-1 py-1.5 text-xs"
+                      className={`min-w-0 flex-1 py-1.5 text-xs ${
+                        nameIssue ? 'ring-danger/70 focus:ring-danger/70' : ''
+                      }`}
                     />
                     <Button type="submit" tone="primary" small disabled={busy || !draft.trim()}>
                       {t('categories.save')}
@@ -205,13 +218,16 @@ export function CategoryManagerDialog({
           })}
         </ul>
 
-        {duplicate ? (
-          <p role="alert" className="text-xs text-danger">
-            {t('categories.duplicate')}
-          </p>
-        ) : serverError ? (
-          <p role="alert" className="text-xs text-danger">
-            {errorMessage(serverError)}
+        {nameIssue || serverError ? (
+          <p
+            role="alert"
+            className="rounded-card bg-danger/10 px-3 py-2 text-xs leading-relaxed text-danger ring-1 ring-inset ring-danger/20"
+          >
+            {nameIssue === 'reserved'
+              ? t('categories.reserved', { name: builtInName })
+              : nameIssue === 'duplicate'
+                ? t('categories.duplicate')
+                : errorMessage(serverError)}
           </p>
         ) : null}
 
