@@ -1,7 +1,17 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { subscribe } from '@/lib/gql/subscription'
+import { applyDownloadUpdates } from '@/lib/downloads/batch'
 import {
   DOWNLOAD_STATUS_QUERY,
   DOWNLOAD_STATUS_SUBSCRIPTION,
@@ -23,6 +33,8 @@ interface Downloads {
   byChapter: Map<number, QueueItem>
   downloaderRunning: boolean
   connected: boolean
+  /** Pulls the server's authoritative queue snapshot to reconcile local state. */
+  refresh: () => Promise<QueueItem[]>
 }
 
 const Ctx = createContext<Downloads>({
@@ -30,6 +42,7 @@ const Ctx = createContext<Downloads>({
   byChapter: new Map(),
   downloaderRunning: false,
   connected: false,
+  refresh: async () => [],
 })
 
 export function useDownloads(): Downloads {
@@ -47,13 +60,15 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
   // on top of stale state would let the queue drift away from reality.
   const hasSnapshot = useRef(false)
 
-  useEffect(() => {
-    const reload = async (): Promise<void> => {
-      const r = await request<DownloadStatusQuery>(DOWNLOAD_STATUS_QUERY)
-      setQueue(r.downloadStatus?.queue ?? [])
-      setDownloaderRunning(r.downloadStatus?.state === 'STARTED')
-    }
+  const refresh = useCallback(async (): Promise<QueueItem[]> => {
+    const r = await request<DownloadStatusQuery>(DOWNLOAD_STATUS_QUERY)
+    const next = r.downloadStatus?.queue ?? []
+    setQueue(next)
+    setDownloaderRunning(r.downloadStatus?.state === 'STARTED')
+    return next
+  }, [])
 
+  useEffect(() => {
     const unsubscribe = subscribe<DownloadStatusChangedSubscription>(
       DOWNLOAD_STATUS_SUBSCRIPTION,
       { maxUpdates: MAX_UPDATES },
@@ -71,7 +86,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
           // The server dropped events: the deltas are not enough to rebuild the
           // queue, so read all of it again.
           if (d.omittedUpdates) {
-            void reload()
+            void refresh()
             return
           }
 
@@ -83,25 +98,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
 
           if (d.updates.length === 0) return
 
-          setQueue((current) => {
-            const byId = new Map(current.map((i) => [i.chapter.id, i]))
-            for (const u of d.updates) {
-              const item = u.download
-              if (!item) continue
-              const id = item.chapter.id
-              switch (u.type) {
-                case 'DEQUEUED':
-                case 'FINISHED':
-                  byId.delete(id)
-                  break
-                default:
-                  // QUEUED, PROGRESS, POSITION, ERROR, PAUSED and STOPPED all
-                  // carry the full item; overwriting covers them equally.
-                  byId.set(id, item)
-              }
-            }
-            return [...byId.values()].sort((a, b) => a.position - b.position)
-          })
+          setQueue((current) => applyDownloadUpdates(current, d.updates))
 
           // A finished chapter now exists on disk: the screens that show
           // `isDownloaded` need to know.
@@ -114,7 +111,7 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
     )
 
     return unsubscribe
-  }, [qc])
+  }, [qc, refresh])
 
   const value = useMemo<Downloads>(
     () => ({
@@ -122,8 +119,9 @@ export function DownloadsProvider({ children }: { children: ReactNode }): ReactN
       byChapter: new Map(queue.map((i) => [i.chapter.id, i])),
       downloaderRunning,
       connected,
+      refresh,
     }),
-    [queue, downloaderRunning, connected],
+    [queue, downloaderRunning, connected, refresh],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

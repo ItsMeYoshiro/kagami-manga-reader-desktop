@@ -220,18 +220,12 @@ export function MangaDetail(): React.ReactNode {
       </div>
 
       <div className="mx-auto max-w-[1120px]">
-        <div className="flex items-center gap-3 px-6 py-3">
-          <h2 className="font-display text-[15px] text-txt">
-            {tp('manga.chapters', chapters.length)}
-          </h2>
-          {hydrate.isPending ? (
-            <span className="text-xs text-txt3">{t('manga.fetching')}</span>
-          ) : null}
-        </div>
-
-        {hydrate.isError ? <ErrorNote>{(hydrate.error as Error).message}</ErrorNote> : null}
-
-        <ChapterList mangaId={mangaId} chapters={chapters} />
+        <ChapterList
+          mangaId={mangaId}
+          chapters={chapters}
+          fetching={hydrate.isPending}
+          error={hydrate.isError ? (hydrate.error as Error).message : null}
+        />
       </div>
     </div>
   )

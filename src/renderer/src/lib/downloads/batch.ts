@@ -1,0 +1,164 @@
+/**
+ * Pure helpers for bulk chapter download actions and manual retry.
+ *
+ * Kept free of React and GraphQL imports so the selection and filtering rules
+ * can be exercised directly under Node's test runner.
+ */
+
+export interface DownloadableChapter {
+  id: number
+  isRead: boolean
+  isDownloaded: boolean
+}
+
+export interface ChapterFilters {
+  downloadedOnly: boolean
+}
+
+export type BulkDownloadScope = 'unread' | 'all'
+
+export interface SelectionPartition {
+  toDownload: number[]
+  toCancel: number[]
+  toDelete: number[]
+}
+
+/** Filters chapters for display while preserving their current sort order. */
+export function filterChapters<T extends { isDownloaded: boolean }>(
+  chapters: readonly T[],
+  filters: ChapterFilters,
+): T[] {
+  if (!filters.downloadedOnly) return [...chapters]
+  return chapters.filter((c) => c.isDownloaded)
+}
+
+/**
+ * Picks chapters eligible to enqueue, preserving the order the chapter list is
+ * already sorted in. Already downloaded and already queued chapters are
+ * skipped so bulk actions never send redundant work to the server.
+ */
+export function chaptersToDownload(
+  chapters: readonly DownloadableChapter[],
+  queuedIds: ReadonlySet<number>,
+  scope: BulkDownloadScope,
+): number[] {
+  const out: number[] = []
+  for (const c of chapters) {
+    if (c.isDownloaded || queuedIds.has(c.id)) continue
+    if (scope === 'unread' && c.isRead) continue
+    out.push(c.id)
+  }
+  return out
+}
+
+/** Downloaded chapters in list order, for bulk deletion. */
+export function downloadedChapterIds(chapters: readonly DownloadableChapter[]): number[] {
+  return chapters.filter((c) => c.isDownloaded).map((c) => c.id)
+}
+
+/** Queued chapters belonging to this chapter list, in list order. */
+export function queuedChapterIds(
+  chapters: readonly { id: number }[],
+  queuedIds: ReadonlySet<number>,
+): number[] {
+  return chapters.filter((c) => queuedIds.has(c.id)).map((c) => c.id)
+}
+
+/**
+ * Splits a multi-selection into the actions that actually apply to each
+ * chapter, preserving the chapter list's order.
+ */
+export function partitionSelection(
+  chapters: readonly DownloadableChapter[],
+  selectedIds: ReadonlySet<number>,
+  queuedIds: ReadonlySet<number>,
+): SelectionPartition {
+  const toDownload: number[] = []
+  const toCancel: number[] = []
+  const toDelete: number[] = []
+
+  for (const c of chapters) {
+    if (!selectedIds.has(c.id)) continue
+    if (queuedIds.has(c.id)) toCancel.push(c.id)
+    else if (c.isDownloaded) toDelete.push(c.id)
+    else toDownload.push(c.id)
+  }
+
+  return { toDownload, toCancel, toDelete }
+}
+
+/**
+ * Toggles a single chapter, or a contiguous range when Shift is held.
+ *
+ * The range follows the target's next state: Shift-clicking an unselected row
+ * adds the span between the anchor and that row; Shift-clicking an already
+ * selected row clears the span instead.
+ */
+export function toggleSelectionRange(
+  idsInOrder: readonly number[],
+  selected: ReadonlySet<number>,
+  anchorId: number | null,
+  targetId: number,
+  shiftKey: boolean,
+): Set<number> {
+  const next = new Set(selected)
+  const add = !selected.has(targetId)
+
+  if (shiftKey && anchorId !== null) {
+    const start = idsInOrder.indexOf(anchorId)
+    const end = idsInOrder.indexOf(targetId)
+    if (start !== -1 && end !== -1) {
+      const [lo, hi] = start < end ? [start, end] : [end, start]
+      for (let i = lo; i <= hi; i++) {
+        if (add) next.add(idsInOrder[i])
+        else next.delete(idsInOrder[i])
+      }
+      return next
+    }
+  }
+
+  if (add) next.add(targetId)
+  else next.delete(targetId)
+  return next
+}
+
+/** Queue entries currently in ERROR state, in queue order, for manual retry. */
+export function failedQueueIds(
+  queue: readonly { state: string; chapter: { id: number } }[],
+): number[] {
+  return queue.filter((item) => item.state === 'ERROR').map((item) => item.chapter.id)
+}
+
+/**
+ * Applies subscription deltas to the current download queue.
+ *
+ * Only QUEUED may add an unseen chapter to the queue. PROGRESS, STOPPED,
+ * PAUSED, POSITION and ERROR only update entries already present — otherwise a
+ * late event emitted by an active download right after cancellation resurrects
+ * the removed chapter as stuck in "Queued".
+ */
+export function applyDownloadUpdates<
+  T extends { position: number; chapter: { id: number } },
+>(
+  current: readonly T[],
+  updates: readonly { type: string; download?: T | null }[],
+): T[] {
+  const byId = new Map(current.map((item) => [item.chapter.id, item]))
+  for (const u of updates) {
+    const item = u.download
+    if (!item) continue
+    const id = item.chapter.id
+    switch (u.type) {
+      case 'DEQUEUED':
+      case 'FINISHED':
+        byId.delete(id)
+        break
+      case 'QUEUED':
+        byId.set(id, item)
+        break
+      default:
+        if (byId.has(id)) byId.set(id, item)
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.position - b.position)
+}
