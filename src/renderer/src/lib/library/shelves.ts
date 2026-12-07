@@ -39,3 +39,60 @@ export function countTitlesByCategory(items: readonly ShelfManga[]): Map<number,
   }
   return counts
 }
+
+export interface CategoryShelf<T extends ShelfManga> {
+  id: number
+  name: string
+  items: T[]
+  summary: ShelfSummary
+}
+
+export interface GroupedLibrary<T extends ShelfManga> {
+  shelves: CategoryShelf<T>[]
+  uncategorized: {
+    items: T[]
+    summary: ShelfSummary
+  }
+}
+
+/**
+ * Groups library titles by category in category order.
+ *
+ * A title filed in multiple categories appears on each of those shelves.
+ * Titles not assigned to any visible category are collected into
+ * `uncategorized` so nothing in the library disappears in the stacked view.
+ */
+export function groupLibraryByCategory<T extends ShelfManga>(
+  items: readonly T[],
+  categories: readonly { id: number; name: string }[],
+): GroupedLibrary<T> {
+  const visibleIds = new Set(categories.map((c) => c.id))
+  const byCategory = new Map<number, T[]>(categories.map((c) => [c.id, []]))
+  const uncategorizedItems: T[] = []
+
+  for (const m of items) {
+    let placed = false
+    for (const c of m.categories.nodes) {
+      if (!visibleIds.has(c.id)) continue
+      byCategory.get(c.id)?.push(m)
+      placed = true
+    }
+    if (!placed) uncategorizedItems.push(m)
+  }
+
+  return {
+    shelves: categories.map((c) => {
+      const shelfItems = byCategory.get(c.id) ?? []
+      return {
+        id: c.id,
+        name: c.name,
+        items: shelfItems,
+        summary: summarizeShelf(shelfItems),
+      }
+    }),
+    uncategorized: {
+      items: uncategorizedItems,
+      summary: summarizeShelf(uncategorizedItems),
+    },
+  }
+}

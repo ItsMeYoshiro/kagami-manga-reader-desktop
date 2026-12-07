@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadUtility } from './helpers.mjs'
 
-const { summarizeShelf, countTitlesByCategory } = await loadUtility(
+const { summarizeShelf, countTitlesByCategory, groupLibraryByCategory } = await loadUtility(
   '../src/renderer/src/lib/library/shelves.ts',
 )
 
@@ -23,4 +23,27 @@ test('countTitlesByCategory counts titles across multiple assigned categories', 
   assert.equal(counts.get(2), 2)
   assert.equal(counts.get(3), 1)
   assert.equal(counts.get(99), undefined)
+})
+
+test('groupLibraryByCategory preserves category order, duplicates multi-category titles, and collects uncategorized titles', () => {
+  const categories = [
+    { id: 3, name: 'Sci-Fi' },
+    { id: 2, name: 'Action' },
+    { id: 4, name: 'Empty' },
+  ]
+  const grouped = groupLibraryByCategory(library, categories)
+
+  assert.deepEqual(
+    grouped.shelves.map((s) => ({ id: s.id, ids: s.items.map((m) => m.id), summary: s.summary })),
+    [
+      { id: 3, ids: [1], summary: { titles: 1, chapters: 10, unread: 3 } },
+      { id: 2, ids: [1, 2], summary: { titles: 2, chapters: 35, unread: 3 } },
+      { id: 4, ids: [], summary: { titles: 0, chapters: 0, unread: 0 } },
+    ],
+  )
+  assert.deepEqual(
+    grouped.uncategorized.items.map((m) => m.id),
+    [3],
+  )
+  assert.deepEqual(grouped.uncategorized.summary, { titles: 1, chapters: 5, unread: 5 })
 })

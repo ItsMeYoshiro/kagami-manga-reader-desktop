@@ -242,6 +242,10 @@ export const ptBR = {
   'categories.newName': 'Nome da categoria',
   'categories.empty.title': 'Nada nesta categoria',
   'categories.empty.body': 'Abra um título da biblioteca para colocá-lo aqui.',
+  'categories.view.grid': 'Grade',
+  'categories.view.folders': 'Pastas',
+  'categories.uncategorized': 'Sem categoria',
+  'categories.openFolder': 'Abrir pasta →',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'Trocar de fonte…',
