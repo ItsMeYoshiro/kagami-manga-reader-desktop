@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useCategories, useLibrary } from '@/lib/queries'
+import { countTitlesByCategory, summarizeShelf } from '@/lib/library/shelves'
 import { MangaGrid } from '@/components/MangaGrid'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
@@ -72,7 +73,8 @@ export function Library(): React.ReactNode {
     setParams(id === null ? {} : { category: String(id) }, { replace: true })
   }
 
-  const unread = items.reduce((sum, m) => sum + m.unreadCount, 0)
+  const countsByCategory = useMemo(() => countTitlesByCategory(items), [items])
+  const stats = useMemo(() => summarizeShelf(shown), [shown])
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
   return (
@@ -80,9 +82,12 @@ export function Library(): React.ReactNode {
       <TopBar>
         <ScreenTitle>{t('library.title')}</ScreenTitle>
         {items.length > 0 ? (
-          <span className="tnum text-[13px] text-txt3">{tp('library.count', items.length)}</span>
+          <span className="tnum text-[13px] text-txt3">
+            {tp('library.count', stats.titles)}
+            {stats.chapters > 0 ? ` · ${tp('manga.chapters', stats.chapters)}` : ''}
+          </span>
         ) : null}
-        {unread > 0 ? <Chip tone="accent">{tp('library.unread', unread)}</Chip> : null}
+        {stats.unread > 0 ? <Chip tone="accent">{tp('library.unread', stats.unread)}</Chip> : null}
 
         <div className="flex-1" />
 
@@ -126,11 +131,12 @@ export function Library(): React.ReactNode {
       {categories.length > 0 && items.length > 0 ? (
         <div className="flex shrink-0 gap-2 overflow-x-auto bg-surface px-6 pb-3">
           <FilterChip active={category === null} onClick={() => pick(null)}>
-            {t('categories.all')}
+            {t('categories.all')} <span className="tnum opacity-75">({items.length})</span>
           </FilterChip>
           {categories.map((c) => (
             <FilterChip key={c.id} active={category === c.id} onClick={() => pick(c.id)}>
-              {c.name}
+              {c.name}{' '}
+              <span className="tnum opacity-75">({countsByCategory.get(c.id) ?? 0})</span>
             </FilterChip>
           ))}
         </div>
