@@ -8,3 +8,17 @@ export const COPY_READ_CHAPTERS_MUTATION = gql`
     }
   }
 `
+
+/**
+ * Minimal source IDs for library titles, fetched only when the user opens
+ * migration so sources they already trust are queried first.
+ */
+export const LIBRARY_SOURCES_QUERY = gql`
+  query LibrarySources {
+    mangas(filter: { inLibrary: { equalTo: true } }) {
+      nodes {
+        sourceId
+      }
+    }
+  }
+`

@@ -338,6 +338,14 @@ export const en: Dictionary = {
   'migration.copy': 'Add to library and copy progress',
   'migration.copying': 'Copying progress…',
   'migration.safe': 'The original stays in the library, untouched; remove it afterwards if you like. Chapters without a pair are skipped, and categories are copied.',
+  'migration.queryPlaceholder': 'Title or alternate name…',
+  'migration.language': 'Source language',
+  'migration.allLanguages': 'All languages',
+  'migration.stop': 'Stop',
+  'migration.altHint': 'Different title on another source?',
+  'migration.tryQuery': 'Try “{query}”',
+  'migration.progress': 'Searching… {done} of {total} sources',
+  'migration.exact': 'Exact',
 
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'Backup and restore…',

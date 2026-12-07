@@ -302,6 +302,14 @@ export const ar: Dictionary = {
   'migration.copy': 'إضافة إلى المكتبة ونسخ التقدم',
   'migration.copying': 'جارٍ نسخ التقدم…',
   'migration.safe': 'يبقى العنوان الأصلي في المكتبة كما هو، ويمكنك حذفه لاحقًا. تُتخطّى الفصول غير المتطابقة وتُنسخ التصنيفات.',
+  'migration.queryPlaceholder': 'العنوان أو اسم بديل…',
+  'migration.language': 'لغة المصادر',
+  'migration.allLanguages': 'كل اللغات',
+  'migration.stop': 'إيقاف',
+  'migration.altHint': 'اسم مختلف في مصدر آخر؟',
+  'migration.tryQuery': 'جرّب «{query}»',
+  'migration.progress': 'جارٍ البحث… {done} من {total} مصدرًا',
+  'migration.exact': 'مطابق',
 
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'النسخ الاحتياطي والاستعادة…',

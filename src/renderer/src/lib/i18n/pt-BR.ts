@@ -338,6 +338,14 @@ export const ptBR = {
   'migration.copy': 'Adicionar à biblioteca e copiar o progresso',
   'migration.copying': 'Copiando o progresso…',
   'migration.safe': 'O título original continua na biblioteca, intacto; remova-o depois se quiser. Capítulos sem par são ignorados, e as categorias são copiadas.',
+  'migration.queryPlaceholder': 'Título ou nome alternativo…',
+  'migration.language': 'Idioma das fontes',
+  'migration.allLanguages': 'Todos os idiomas',
+  'migration.stop': 'Parar',
+  'migration.altHint': 'Nome diferente em outra fonte?',
+  'migration.tryQuery': 'Buscar “{query}”',
+  'migration.progress': 'Buscando… {done} de {total} fontes',
+  'migration.exact': 'Exato',
 
   // --- backup ----------------------------------------------------------------
   'backup.menu': 'Backup e restauração…',
