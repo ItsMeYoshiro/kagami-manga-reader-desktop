@@ -27,6 +27,13 @@ test('scoreTitleMatch catches subtitle variations while rejecting short-substrin
   const pickMeUp = m.scoreTitleMatch('Pick Me Up, Infinite Gacha', 'Pick Me Up!')
   assert.ok(pickMeUp.tier === 'strong' || pickMeUp.tier === 'partial')
 
+  // One-word title matching a longer edition stays visible as a low partial.
+  const blameEdition = m.scoreTitleMatch('Blame!', 'Blame! Master Edition')
+  assert.equal(blameEdition.tier, 'partial')
+
+  // Sequels / spin-offs with conflicting numbers must not rank as strong (or match).
+  assert.equal(m.scoreTitleMatch('20th Century Boys', '21st Century Boys').tier, 'none')
+
   // Short-substring false positives must be rejected.
   assert.equal(m.scoreTitleMatch('The Return of The Disaster-Class Hero', 'Hero').tier, 'none')
   assert.equal(m.scoreTitleMatch('The Return of The Disaster-Class Hero', 'Return').tier, 'none')
@@ -64,7 +71,7 @@ test('prioritizeMigrationSources ranks library-used sources first and infers dea
   })
   assert.deepEqual(
     ordered.map((s) => s.id),
-    ['3', '2', '5'],
+    ['3', '2'],
   )
 })
 

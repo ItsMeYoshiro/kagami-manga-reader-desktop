@@ -25,6 +25,19 @@ const EDITION_TAG_RE =
 
 const LEADING_ARTICLE_RE = /^(?:the|a|an)\s+(?=\S)/i
 const STOP_WORDS = new Set(['the', 'a', 'an', 'of', 'in', 'to', 'and', 'no', 'wa', 'ga'])
+const DIGIT_RE = /\d/
+
+/**
+ * True when both titles contain numeric/ordinal tokens (e.g. "20th" vs "21st",
+ * "2" vs "3") and neither side shares the other's numbers — a strong signal
+ * for a sequel, spin-off, or different series rather than the same title.
+ */
+function hasConflictingNumbers(qSet: ReadonlySet<string>, cSet: ReadonlySet<string>): boolean {
+  const qNums = [...qSet].filter((t) => DIGIT_RE.test(t))
+  const cNums = [...cSet].filter((t) => DIGIT_RE.test(t))
+  if (qNums.length === 0 || cNums.length === 0) return false
+  return qNums.some((n) => !cSet.has(n)) && cNums.some((n) => !qSet.has(n))
+}
 
 /** Normalizes Latin diacritics, Arabic letters, punctuation, and edition tags. */
 export function cleanTitleForMatch(value: string): string {
@@ -103,6 +116,10 @@ export function scoreTitleMatch(query: string, candidateTitle: string): TitleMat
   const qSet = new Set(qTokens)
   const cSet = new Set(cTokens)
 
+  // Reject conflicting numbered/ordinal series ("20th Century Boys" vs
+  // "21st Century Boys") so sequels never masquerade as the same title.
+  if (hasConflictingNumbers(qSet, cSet)) return { tier: 'none', score: 0 }
+
   let overlap = 0
   for (const tok of qSet) {
     if (cSet.has(tok)) overlap++
@@ -123,7 +140,9 @@ export function scoreTitleMatch(query: string, candidateTitle: string): TitleMat
   }
 
   // Token-based match for minor rewordings, subtitle swaps, or pluralization.
-  if (overlap >= 2 && dice >= 0.65) {
+  // Require full containment of the shorter side (or very high Dice) for
+  // `strong` so partial overlaps between different series stay in `partial`.
+  if (overlap >= 2 && (containment === 1 || dice >= 0.8)) {
     return { tier: 'strong', score: Number((0.68 + 0.25 * dice).toFixed(3)) }
   }
 
@@ -131,8 +150,13 @@ export function scoreTitleMatch(query: string, candidateTitle: string): TitleMat
     return { tier: 'partial', score: Number((0.45 + 0.3 * dice).toFixed(3)) }
   }
 
-  // Single-word titles (e.g. "Berserk", "Lookism", "Blame"): require exact
-  // token containment + reasonable length ratio so unrelated titles stay out.
+  // Single-word titles (e.g. "Berserk", "Lookism", "Blame"): keep longer
+  // editions that begin with the exact query token ("Blame! Master Edition")
+  // visible as a low partial, while still rejecting short-substring noise when
+  // the query itself has multiple words.
+  if (qTokens.length === 1 && cTokens[0] === qTokens[0]) {
+    return { tier: 'partial', score: Number((0.46 + 0.24 * lenRatio).toFixed(3)) }
+  }
   if (minCount === 1 && overlap === 1 && lenRatio >= 0.55) {
     return { tier: 'partial', score: Number((0.5 + 0.3 * lenRatio).toFixed(3)) }
   }
@@ -190,7 +214,7 @@ export function prioritizeMigrationSources<T extends MigrationSource>(
     .filter((s) => {
       if (s.id === '0' || s.id === options.currentSourceId) return false
       if (options.targetLang === 'all') return true
-      return s.lang === options.targetLang || s.lang === 'all'
+      return s.lang === options.targetLang
     })
     .sort((a, b) => {
       const usageDiff = (options.sourceUsage.get(b.id) ?? 0) - (options.sourceUsage.get(a.id) ?? 0)

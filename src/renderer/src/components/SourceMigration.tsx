@@ -34,22 +34,6 @@ const MAX_SOURCES = 25
 /** Cap per-source wait so one dead or rate-limited site never stalls the rest. */
 const SOURCE_TIMEOUT_MS = 12_000
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), ms)
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (err) => {
-        clearTimeout(timer)
-        reject(err)
-      },
-    )
-  })
-}
-
 /**
  * Carries a title's progress over to the same title on another source, for
  * when the one it came from has gone quiet or died.
@@ -78,8 +62,10 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
   const [copying, setCopying] = useState(false)
   const [error, setError] = useState('')
 
-  // Generation counter: stopping or starting a fresh search ignores late responses.
+  // Generation counter + AbortController: stopping or starting a fresh search
+  // aborts in-flight HTTP requests and ignores late responses.
   const searchRun = useRef(0)
+  const searchAbort = useRef<AbortController | null>(null)
 
   const librarySources = useQuery({
     queryKey: ['library-sources'],
@@ -98,11 +84,15 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
     setFailed(0)
     setError('')
     searchRun.current += 1
+    searchAbort.current?.abort()
+    searchAbort.current = null
     setSearching(false)
   }, [manga.id, manga.title])
 
   useEffect(() => () => {
     searchRun.current += 1
+    searchAbort.current?.abort()
+    searchAbort.current = null
   }, [])
 
   const allSources = sources?.sources.nodes ?? []
@@ -140,6 +130,8 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
 
   const stopSearch = (): void => {
     searchRun.current += 1
+    searchAbort.current?.abort()
+    searchAbort.current = null
     setSearching(false)
   }
 
@@ -149,6 +141,9 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
     if (overrideQuery !== undefined) setQuery(overrideQuery)
 
     const runId = ++searchRun.current
+    searchAbort.current?.abort()
+    const runController = new AbortController()
+    searchAbort.current = runController
     setSearching(true)
     setSearched(false)
     setError('')
@@ -177,15 +172,20 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
       await Promise.all(
         others.map((source) =>
           limitSearch(async () => {
-            if (searchRun.current !== runId) return
+            if (searchRun.current !== runId || runController.signal.aborted) return
+            const sourceController = new AbortController()
+            const onRunAbort = (): void => sourceController.abort()
+            runController.signal.addEventListener('abort', onRunAbort, { once: true })
+            const timer = setTimeout(() => sourceController.abort(), SOURCE_TIMEOUT_MS)
             try {
-              const result = await withTimeout(
-                request<SearchSourceMutation>(SEARCH_SOURCE_MUTATION, {
+              const result = await request<SearchSourceMutation>(
+                SEARCH_SOURCE_MUTATION,
+                {
                   source: source.id,
                   query: activeQuery,
                   page: 1,
-                }),
-                SOURCE_TIMEOUT_MS,
+                },
+                sourceController.signal,
               )
               if (searchRun.current !== runId) return
               const hits = (result.fetchSourceManga?.mangas ?? []).slice(0, 8).map((hit) => ({
@@ -203,6 +203,8 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
               if (searchRun.current !== runId) return
               setFailed((n) => n + 1)
             } finally {
+              clearTimeout(timer)
+              runController.signal.removeEventListener('abort', onRunAbort)
               if (searchRun.current === runId) {
                 setProgress((p) => ({ ...p, done: p.done + 1 }))
               }
