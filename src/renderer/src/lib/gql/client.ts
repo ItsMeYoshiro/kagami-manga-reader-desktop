@@ -33,6 +33,10 @@ export function assetUrl(path: string | null | undefined): string | undefined {
 export function request<TResult, TVars extends object = Record<string, unknown>>(
   document: string,
   variables?: TVars,
+  signal?: AbortSignal,
 ): Promise<TResult> {
+  if (signal) {
+    return getClient().request<TResult>({ document, variables: variables as never, signal })
+  }
   return getClient().request<TResult>(document, variables as never)
 }
