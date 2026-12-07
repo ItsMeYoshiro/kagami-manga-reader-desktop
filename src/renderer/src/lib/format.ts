@@ -1,4 +1,5 @@
 import { ContentWarning, MangaStatus } from '@/lib/gql/generated/graphql'
+import { cleanServerError } from '@/lib/errors'
 import { locale, t, type Key } from '@/lib/i18n'
 
 const STATUS_KEY: Record<MangaStatus, Key> = {
@@ -75,14 +76,5 @@ export function contentWarningLabel(warning: ContentWarning | string): string | 
  * there is nothing to translate here.
  */
 export function errorMessage(e: unknown): string {
-  const raw = e instanceof Error ? e.message : String(e ?? '')
-  const withoutPrefix = raw.replace(/Exception while fetching data \(\/[^)]*\)\s*:\s*/g, '')
-  const firstLine =
-    withoutPrefix
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .find(Boolean) ?? ''
-  // graphql-request appends the whole query after `: {"response"...`
-  const clean = firstLine.split(/:\s*\{"response"/)[0].trim()
-  return clean.length > 160 ? `${clean.slice(0, 160)}…` : clean || t('error.unknown')
+  return cleanServerError(e) || t('error.unknown')
 }
