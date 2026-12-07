@@ -44,7 +44,7 @@ the clone:
 git clone https://github.com/ItsMeYoshiro/kagami-manga-reader-desktop.git
 cd kagami-manga-reader-desktop
 
-curl -L -o s.zip https://github.com/Suwayomi/Suwayomi-Server/releases/download/v2.3.2243/Suwayomi-Server-v2.3.2243-windows-x64.zip
+curl -L -o s.zip https://github.com/Suwayomi/Suwayomi-Server/releases/download/v2.4.2373/Suwayomi-Server-v2.4.2373-windows-x64.zip
 unzip s.zip -d ../server && rm s.zip
 
 npm install
@@ -58,7 +58,7 @@ the app and the packaging step look for it:
 your-folder/
 ├─ kagami-manga-reader-desktop/   ← this repository
 └─ server/
-   └─ Suwayomi-Server-v2.3.2243-windows-x64/
+   └─ Suwayomi-Server-v2.4.2373-windows-x64/
 ```
 
 The versioned folder name does not matter; one level of nesting is accepted.
