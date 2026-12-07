@@ -57,6 +57,8 @@ export function ChapterList({
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(() => new Set())
   const [pendingIds, setPendingIds] = useState<Set<number>>(() => new Set())
+  const [confirmDeleteIds, setConfirmDeleteIds] = useState<number[] | null>(null)
+  const confirmDialog = useRef<HTMLDialogElement>(null)
   const anchorId = useRef<number | null>(null)
 
   const markPending = (ids: number[], active: boolean): void => {
@@ -84,8 +86,16 @@ export function ChapterList({
     setSelecting(false)
     setSelected(new Set())
     setPendingIds(new Set())
+    setConfirmDeleteIds(null)
     anchorId.current = null
   }, [mangaId])
+
+  useEffect(() => {
+    const d = confirmDialog.current
+    if (!d) return
+    if (confirmDeleteIds && !d.open) d.showModal()
+    if (!confirmDeleteIds && d.open) d.close()
+  }, [confirmDeleteIds])
 
   useEffect(() => {
     if (!selecting) return
@@ -411,7 +421,7 @@ export function ChapterList({
                           disabled={bulkBusy}
                           onClick={() => {
                             setMenuOpen(false)
-                            deleteDownload.mutate(downloadedInList)
+                            setConfirmDeleteIds(downloadedInList)
                           }}
                           className="flex w-full items-center justify-between gap-3 rounded-card px-3 py-2 text-start text-[13px] text-txt2 transition hover:bg-raised2 hover:text-danger disabled:pointer-events-none disabled:opacity-40"
                         >
@@ -589,6 +599,40 @@ export function ChapterList({
           })}
         </ul>
       )}
+
+      <dialog
+        ref={confirmDialog}
+        onClose={() => setConfirmDeleteIds(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setConfirmDeleteIds(null)
+        }}
+        className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-panel bg-raised p-0 text-txt shadow-2xl shadow-black/60 ring-1 ring-line backdrop:bg-black/60"
+      >
+        {confirmDeleteIds ? (
+          <div className="space-y-4 p-5 text-[13px]">
+            <h3 className="font-display text-lg">{t('chapters.bulk.deleteAll')}</h3>
+            <p className="tnum leading-relaxed text-txt2">
+              {tp('chapters.bulk.confirmDeleteAll', confirmDeleteIds.length)}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setConfirmDeleteIds(null)}>
+                {t('chapters.bulk.cancel')}
+              </Button>
+              <Button
+                tone="danger"
+                autoFocus
+                onClick={() => {
+                  const ids = confirmDeleteIds
+                  setConfirmDeleteIds(null)
+                  deleteDownload.mutate(ids)
+                }}
+              >
+                {t('chapters.bulk.deleteSelected', { n: confirmDeleteIds.length })}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </dialog>
     </>
   )
 }
