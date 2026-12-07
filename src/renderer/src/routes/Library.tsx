@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useCategories, useLibrary } from '@/lib/queries'
+import { activeFilterCount, queryLibrary } from '@/lib/library/controls'
+import { resetLibraryFilters, useLibraryView } from '@/lib/library/viewStore'
 import {
   countTitlesByCategory,
   groupLibraryByCategory,
@@ -11,12 +13,22 @@ import {
 import { MangaGrid } from '@/components/MangaGrid'
 import { CategoryRow } from '@/components/CategoryRow'
 import { CategoryManagerDialog } from '@/components/CategoryManagerDialog'
+import { LibrarySettingsMenu } from '@/components/LibrarySettingsMenu'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
 import { UpdateFilters } from '@/components/UpdateFilters'
-import { Button, Chip, EmptyState, ErrorNote, FilterChip, ScreenTitle, TopBar } from '@/components/ui'
-import { RefreshIcon } from '@/components/ui/Icons'
+import {
+  Button,
+  Chip,
+  EmptyState,
+  ErrorNote,
+  FilterChip,
+  ScreenTitle,
+  SearchField,
+  TopBar,
+} from '@/components/ui'
+import { CloseIcon, RefreshIcon } from '@/components/ui/Icons'
 import {
   STOP_UPDATE_MUTATION,
   UPDATE_LIBRARY_MUTATION,
@@ -26,7 +38,8 @@ import type { UpdateLibraryMutation } from '@/lib/gql/generated/graphql'
 export function Library(): React.ReactNode {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const { t, tp } = useLanguage()
+  const { t, tp, language } = useLanguage()
+  const { filters, sort, display } = useLibraryView()
   const { running, done, total, skipped, lastUpdate, connected } = useLibraryUpdate()
 
   const { data, isLoading, error } = useLibrary()
@@ -67,42 +80,86 @@ export function Library(): React.ReactNode {
 
   const items = data?.mangas.nodes ?? []
 
-  // The chosen category and view live in the URL: opening a title and coming
-  // back returns to the same shelf instead of to everything.
+  // The chosen category, view, and search query live in the URL: opening a
+  // title and coming back returns to the same shelf and search results.
   const categories = useCategories().data ?? []
   const [params, setParams] = useSearchParams()
+  const search = params.get('q') ?? ''
+  const setSearch = (next: string): void => {
+    setParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev)
+        if (next) updated.set('q', next)
+        else updated.delete('q')
+        return updated
+      },
+      { replace: true },
+    )
+  }
+  const deferredSearch = useDeferredValue(search)
   const stacked = categories.length > 0 && params.get('view') === 'folders'
   const categoryParam = Number(params.get('category'))
   // A category deleted elsewhere (or restored away) falls back to all titles.
   const category = !stacked && categories.some((c) => c.id === categoryParam) ? categoryParam : null
-  const shown =
-    category === null ? items : items.filter((m) => m.categories.nodes.some((c) => c.id === category))
+  const inCategory = useMemo(
+    () =>
+      category === null
+        ? items
+        : items.filter((m) => m.categories.nodes.some((c) => c.id === category)),
+    [items, category],
+  )
+  const shown = useMemo(
+    () => queryLibrary(inCategory, { query: deferredSearch, filters, sort, locale: language }),
+    [inCategory, deferredSearch, filters, sort, language],
+  )
+  const hasSearchOrFilter = deferredSearch.trim() !== '' || activeFilterCount(filters) > 0
   const pick = (id: number | null): void => {
-    setParams(id === null ? {} : { category: String(id) }, { replace: true })
+    setParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev)
+        updated.delete('view')
+        if (id === null) updated.delete('category')
+        else updated.set('category', String(id))
+        return updated
+      },
+      { replace: true },
+    )
   }
   const setStacked = (on: boolean): void => {
-    setParams(on ? { view: 'folders' } : {}, { replace: true })
+    setParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev)
+        updated.delete('category')
+        if (on) updated.set('view', 'folders')
+        else updated.delete('view')
+        return updated
+      },
+      { replace: true },
+    )
   }
 
   const countsByCategory = useMemo(() => countTitlesByCategory(items), [items])
   const grouped = useMemo(
-    () => (stacked ? groupLibraryByCategory(items, categories) : null),
-    [stacked, items, categories],
+    () => (stacked ? groupLibraryByCategory(shown, categories) : null),
+    [stacked, shown, categories],
   )
   const stats = useMemo(() => summarizeShelf(shown), [shown])
+  const headerCounts = [
+    display.showTitleCount ? tp('library.count', stats.titles) : null,
+    display.showChapterCount && stats.chapters > 0 ? tp('manga.chapters', stats.chapters) : null,
+  ].filter(Boolean)
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
 
   return (
     <div className="flex h-full flex-col">
       <TopBar>
         <ScreenTitle>{t('library.title')}</ScreenTitle>
-        {items.length > 0 ? (
-          <span className="tnum text-[13px] text-txt3">
-            {tp('library.count', stats.titles)}
-            {stats.chapters > 0 ? ` · ${tp('manga.chapters', stats.chapters)}` : ''}
-          </span>
+        {items.length > 0 && headerCounts.length > 0 ? (
+          <span className="tnum text-[13px] text-txt3">{headerCounts.join(' · ')}</span>
         ) : null}
-        {stats.unread > 0 ? <Chip tone="accent">{tp('library.unread', stats.unread)}</Chip> : null}
+        {display.showUnreadCount && stats.unread > 0 ? (
+          <Chip tone="accent">{tp('library.unread', stats.unread)}</Chip>
+        ) : null}
 
         <div className="flex-1" />
 
@@ -143,39 +200,63 @@ export function Library(): React.ReactNode {
         )}
       </TopBar>
 
-      {categories.length > 0 && items.length > 0 ? (
-        <div className="flex shrink-0 items-center gap-2 bg-surface px-6 pb-3">
-          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-            <FilterChip active={!stacked && category === null} onClick={() => pick(null)}>
-              {t('categories.all')} <span className="tnum opacity-75">({items.length})</span>
-            </FilterChip>
-            {categories.map((c) => (
-              <FilterChip
-                key={c.id}
-                active={!stacked && category === c.id}
-                onClick={() => pick(c.id)}
-              >
-                {c.name}{' '}
-                <span className="tnum opacity-75">({countsByCategory.get(c.id) ?? 0})</span>
+      {items.length > 0 ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-surface px-6 pb-3">
+          {categories.length > 0 ? (
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+              <FilterChip active={!stacked && category === null} onClick={() => pick(null)}>
+                {t('categories.all')} <span className="tnum opacity-75">({items.length})</span>
               </FilterChip>
-            ))}
-          </div>
+              {categories.map((c) => (
+                <FilterChip
+                  key={c.id}
+                  active={!stacked && category === c.id}
+                  onClick={() => pick(c.id)}
+                >
+                  {c.name}{' '}
+                  <span className="tnum opacity-75">({countsByCategory.get(c.id) ?? 0})</span>
+                </FilterChip>
+              ))}
+            </div>
+          ) : (
+            <div className="flex-1" />
+          )}
 
-          <div className="flex shrink-0 items-center gap-1">
-            <FilterChip active={!stacked} onClick={() => setStacked(false)}>
-              {t('categories.view.grid')}
-            </FilterChip>
-            <FilterChip active={stacked} onClick={() => setStacked(true)}>
-              {t('categories.view.folders')}
-            </FilterChip>
-            <Button
-              tone="ghost"
-              small
-              className="ms-1"
-              onClick={() => setManagingCategories(true)}
-            >
-              {t('categories.manage')}
-            </Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="relative w-48 max-w-full">
+              <SearchField
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && search) {
+                    e.stopPropagation()
+                    setSearch('')
+                  }
+                }}
+                placeholder={t('library.search.placeholder')}
+                aria-label={t('library.search.placeholder')}
+                className="w-full py-1.5 pe-8 text-xs"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  aria-label={t('library.search.clear')}
+                  onClick={() => setSearch('')}
+                  className="absolute inset-y-0 end-1.5 my-auto grid h-6 w-6 place-items-center rounded-full text-txt3 transition hover:bg-raised2 hover:text-txt"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+            <LibrarySettingsMenu
+              filters={filters}
+              sort={sort}
+              display={display}
+              hasCategories={categories.length > 0}
+              stacked={stacked}
+              onStackedChange={setStacked}
+              onManageCategories={() => setManagingCategories(true)}
+            />
           </div>
         </div>
       ) : null}
@@ -203,6 +284,26 @@ export function Library(): React.ReactNode {
               </Button>
             }
           />
+        ) : shown.length === 0 ? (
+          hasSearchOrFilter ? (
+            <EmptyState
+              title={t('library.search.emptyTitle')}
+              body={t('library.search.emptyBody')}
+              action={
+                <Button
+                  tone="neutral"
+                  onClick={() => {
+                    setSearch('')
+                    resetLibraryFilters()
+                  }}
+                >
+                  {t('library.filter.clearAll')}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title={t('categories.empty.title')} body={t('categories.empty.body')} />
+          )
         ) : stacked && grouped ? (
           <div>
             {grouped.shelves.map((shelf) => (
@@ -211,6 +312,7 @@ export function Library(): React.ReactNode {
                 name={shelf.name}
                 items={shelf.items}
                 summary={shelf.summary}
+                display={display}
                 onOpen={() => pick(shelf.id)}
               />
             ))}
@@ -219,13 +321,12 @@ export function Library(): React.ReactNode {
                 name={t('categories.uncategorized')}
                 items={grouped.uncategorized.items}
                 summary={grouped.uncategorized.summary}
+                display={display}
               />
             ) : null}
           </div>
-        ) : shown.length === 0 ? (
-          <EmptyState title={t('categories.empty.title')} body={t('categories.empty.body')} />
         ) : (
-          <MangaGrid items={shown} />
+          <MangaGrid items={shown} display={display} />
         )}
       </div>
 
