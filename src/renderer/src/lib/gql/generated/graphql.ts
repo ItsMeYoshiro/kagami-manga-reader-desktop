@@ -24,6 +24,7 @@ export type AboutServerPayload = {
   discord: Scalars['String']['output'];
   github: Scalars['String']['output'];
   name: Scalars['String']['output'];
+  platformInfo: PlatformInfo;
   /** @deprecated The version includes the revision as the patch number */
   revision: Scalars['String']['output'];
   version: Scalars['String']['output'];
@@ -174,6 +175,7 @@ export type CategoryType = {
   id: Scalars['Int']['output'];
   includeInDownload: IncludeOrExclude;
   includeInUpdate: IncludeOrExclude;
+  isDefaultCategory: Scalars['Boolean']['output'];
   mangas: MangaNodeList;
   meta: Array<CategoryMetaType>;
   name: Scalars['String']['output'];
@@ -208,6 +210,11 @@ export type ChapterConditionInput = {
   sourceOrder?: InputMaybe<Scalars['Int']['input']>;
   uploadDate?: InputMaybe<Scalars['LongString']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ChapterDownloadReorderInput = {
+  chapterId: Scalars['Int']['input'];
+  to: Scalars['Int']['input'];
 };
 
 export type ChapterEdge = Edge & {
@@ -327,6 +334,14 @@ export type ClearCachedImagesPayload = {
   cachedThumbnails: Maybe<Scalars['Boolean']['output']>;
   clientMutationId: Maybe<Scalars['String']['output']>;
   downloadedThumbnails: Maybe<Scalars['Boolean']['output']>;
+};
+
+export type ClearCookiesAndCacheInput = {
+  clientMutationId?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ClearCookiesAndCachePayload = {
+  clientMutationId: Maybe<Scalars['String']['output']>;
 };
 
 export type ClearDownloaderInput = {
@@ -1010,6 +1025,13 @@ export type IntFilterInput = {
   notIn?: InputMaybe<Array<Scalars['Int']['input']>>;
 };
 
+export type JvmInfo = {
+  javaVersion: Scalars['String']['output'];
+  vmName: Scalars['String']['output'];
+  vmVendor: Scalars['String']['output'];
+  vmVersion: Scalars['String']['output'];
+};
+
 export type KoSyncConnectPayload = {
   clientMutationId: Maybe<Scalars['String']['output']>;
   message: Maybe<Scalars['String']['output']>;
@@ -1360,6 +1382,7 @@ export type Mutation = {
   bindTrack: BindTrackPayload;
   bindTrackRecord: Maybe<BindTrackRecordPayload>;
   clearCachedImages: ClearCachedImagesPayload;
+  clearCookiesAndCache: ClearCookiesAndCachePayload;
   clearDownloader: Maybe<ClearDownloaderPayload>;
   connectKoSyncAccount: KoSyncConnectPayload;
   createBackup: CreateBackupPayload;
@@ -1401,6 +1424,7 @@ export type Mutation = {
   refreshToken: RefreshTokenPayload;
   removeExtensionStore: Maybe<RemoveExtensionStorePayload>;
   reorderChapterDownload: Maybe<ReorderChapterDownloadPayload>;
+  reorderChapterDownloads: Maybe<ReorderChapterDownloadPayload>;
   resetSettings: ResetSettingsPayload;
   resetWebUIUpdateStatus: Maybe<WebUiUpdateStatus>;
   restoreBackup: RestoreBackupPayload;
@@ -1458,6 +1482,11 @@ export type MutationBindTrackRecordArgs = {
 
 export type MutationClearCachedImagesArgs = {
   input: ClearCachedImagesInput;
+};
+
+
+export type MutationClearCookiesAndCacheArgs = {
+  input?: InputMaybe<ClearCookiesAndCacheInput>;
 };
 
 
@@ -1656,6 +1685,11 @@ export type MutationReorderChapterDownloadArgs = {
 };
 
 
+export type MutationReorderChapterDownloadsArgs = {
+  input: ReorderChapterDownloadsInput;
+};
+
+
 export type MutationResetSettingsArgs = {
   input: ResetSettingsInput;
 };
@@ -1848,6 +1882,12 @@ export type NodeList = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type OsInfo = {
+  build: Maybe<Scalars['String']['output']>;
+  name: Scalars['String']['output'];
+  version: Scalars['String']['output'];
+};
+
 export type PageInfo = {
   /** When paginating forwards, the cursor to continue. */
   endCursor: Maybe<Scalars['Cursor']['output']>;
@@ -1908,7 +1948,7 @@ export type PartialSettingsType = Settings & {
   excludeEntryWithUnreadChapters: Maybe<Scalars['Boolean']['output']>;
   excludeNotStarted: Maybe<Scalars['Boolean']['output']>;
   excludeUnreadChapters: Maybe<Scalars['Boolean']['output']>;
-  /** @deprecated Replaced with addExtensionStore and removeExtensionStore mutations */
+  /** @deprecated Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores */
   extensionRepos: Maybe<Array<Scalars['String']['output']>>;
   flareSolverrAsResponseFallback: Maybe<Scalars['Boolean']['output']>;
   flareSolverrEnabled: Maybe<Scalars['Boolean']['output']>;
@@ -2065,6 +2105,13 @@ export type PartialSettingsTypeInput = {
   webUIFlavor?: InputMaybe<WebUiFlavor>;
   webUIInterface?: InputMaybe<WebUiInterface>;
   webUIUpdateCheckInterval?: InputMaybe<Scalars['Float']['input']>;
+};
+
+export type PlatformInfo = {
+  arch: Scalars['String']['output'];
+  headless: Scalars['Boolean']['output'];
+  jvm: JvmInfo;
+  os: OsInfo;
 };
 
 export type Preference = CheckBoxPreference | EditTextPreference | ListPreference | MultiSelectListPreference | SwitchPreference;
@@ -2326,6 +2373,11 @@ export type ReorderChapterDownloadPayload = {
   downloadStatus: DownloadStatus;
 };
 
+export type ReorderChapterDownloadsInput = {
+  clientMutationId?: InputMaybe<Scalars['String']['input']>;
+  reorders: Array<ChapterDownloadReorderInput>;
+};
+
 export type ResetSettingsInput = {
   clientMutationId?: InputMaybe<Scalars['String']['input']>;
 };
@@ -2539,7 +2591,7 @@ export type Settings = {
   excludeEntryWithUnreadChapters: Maybe<Scalars['Boolean']['output']>;
   excludeNotStarted: Maybe<Scalars['Boolean']['output']>;
   excludeUnreadChapters: Maybe<Scalars['Boolean']['output']>;
-  /** @deprecated Replaced with addExtensionStore and removeExtensionStore mutations */
+  /** @deprecated Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores */
   extensionRepos: Maybe<Array<Scalars['String']['output']>>;
   flareSolverrAsResponseFallback: Maybe<Scalars['Boolean']['output']>;
   flareSolverrEnabled: Maybe<Scalars['Boolean']['output']>;
@@ -2691,7 +2743,7 @@ export type SettingsType = Settings & {
   excludeEntryWithUnreadChapters: Scalars['Boolean']['output'];
   excludeNotStarted: Scalars['Boolean']['output'];
   excludeUnreadChapters: Scalars['Boolean']['output'];
-  /** @deprecated Replaced with addExtensionStore and removeExtensionStore mutations */
+  /** @deprecated Replaced with addExtensionStore and removeExtensionStore mutations, replace with extensionStores */
   extensionRepos: Array<Scalars['String']['output']>;
   flareSolverrAsResponseFallback: Scalars['Boolean']['output'];
   flareSolverrEnabled: Scalars['Boolean']['output'];
