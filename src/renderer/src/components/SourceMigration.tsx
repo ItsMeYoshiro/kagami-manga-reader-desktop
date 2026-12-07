@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { useSources } from '@/lib/queries'
 import { limitSearch } from '@/lib/concurrency'
@@ -8,19 +8,47 @@ import { SEARCH_SOURCE_MUTATION } from '@/lib/gql/operations/sources'
 import { FETCH_MANGA_AND_CHAPTERS_MUTATION, MANGA_DETAIL_QUERY } from '@/lib/gql/operations/manga'
 import { SET_IN_LIBRARY_MUTATION } from '@/lib/gql/operations/library'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
-import { COPY_READ_CHAPTERS_MUTATION } from '@/lib/gql/operations/migration'
+import { COPY_READ_CHAPTERS_MUTATION, LIBRARY_SOURCES_QUERY } from '@/lib/gql/operations/migration'
 import { UPDATE_MANGA_CATEGORIES_MUTATION } from '@/lib/gql/operations/categories'
-import type { MangaDetailQuery, SearchSourceMutation } from '@/lib/gql/generated/graphql'
-import { matchChapterProgress, normalizeMangaTitle } from '@/lib/sources/unified'
-import { Button } from '@/components/ui'
-import { useT } from '@/lib/i18n'
+import type {
+  LibrarySourcesQuery,
+  MangaDetailQuery,
+  SearchSourceMutation,
+} from '@/lib/gql/generated/graphql'
+import { matchChapterProgress } from '@/lib/sources/unified'
+import {
+  extractFallbackQuery,
+  inferDefaultMigrationLang,
+  mergeMigrationCandidates,
+  prioritizeMigrationSources,
+  type RankedMigrationCandidate,
+} from '@/lib/sources/migrationMatch'
+import { Button, Chip, SearchField } from '@/components/ui'
+import { useLanguage } from '@/lib/i18n'
 import { errorMessage } from '@/lib/format'
 
 type Manga = NonNullable<MangaDetailQuery['manga']>
-type Candidate = { id: number; title: string; sourceName: string; sourceId: string }
 
 /** How many sources one search asks. Each is a trip to someone's website. */
 const MAX_SOURCES = 25
+/** Cap per-source wait so one dead or rate-limited site never stalls the rest. */
+const SOURCE_TIMEOUT_MS = 12_000
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      },
+    )
+  })
+}
 
 /**
  * Carries a title's progress over to the same title on another source, for
@@ -32,74 +60,169 @@ const MAX_SOURCES = 25
  * would otherwise shift every mark after it onto the wrong chapter.
  */
 export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
-  const t = useT()
+  const { t, tp } = useLanguage()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { data: sources } = useSources()
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState(manga.title)
+  const [langOverride, setLangOverride] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [searched, setSearched] = useState(false)
-  const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [progress, setProgress] = useState({ done: 0, total: 0 })
+  const [candidates, setCandidates] = useState<RankedMigrationCandidate[]>([])
   const [failed, setFailed] = useState(0)
-  const [selected, setSelected] = useState<Candidate | null>(null)
+  const [selected, setSelected] = useState<RankedMigrationCandidate | null>(null)
   const [target, setTarget] = useState<Manga | null>(null)
   const [loadingTarget, setLoadingTarget] = useState(false)
   const [copying, setCopying] = useState(false)
   const [error, setError] = useState('')
 
-  const search = async (): Promise<void> => {
+  // Generation counter: stopping or starting a fresh search ignores late responses.
+  const searchRun = useRef(0)
+
+  const librarySources = useQuery({
+    queryKey: ['library-sources'],
+    queryFn: () => request<LibrarySourcesQuery>(LIBRARY_SOURCES_QUERY),
+    enabled: open,
+    staleTime: 60_000,
+  })
+
+  useEffect(() => {
+    setQuery(manga.title)
+    setLangOverride(null)
+    setCandidates([])
+    setSelected(null)
+    setTarget(null)
+    setSearched(false)
+    setFailed(0)
+    setError('')
+    searchRun.current += 1
+    setSearching(false)
+  }, [manga.id, manga.title])
+
+  useEffect(() => () => {
+    searchRun.current += 1
+  }, [])
+
+  const allSources = sources?.sources.nodes ?? []
+  const currentSource = allSources.find((s) => s.id === manga.source?.id)
+
+  const sourceUsage = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const node of librarySources.data?.mangas.nodes ?? []) {
+      counts.set(node.sourceId, (counts.get(node.sourceId) ?? 0) + 1)
+    }
+    return counts
+  }, [librarySources.data])
+
+  const defaultLang = useMemo(() => {
+    const langById = new Map(allSources.map((s) => [s.id, s.lang]))
+    const libraryLangs = (librarySources.data?.mangas.nodes ?? []).map((n) =>
+      langById.get(n.sourceId),
+    )
+    return inferDefaultMigrationLang(currentSource?.lang, libraryLangs)
+  }, [allSources, currentSource?.lang, librarySources.data])
+
+  const targetLang = langOverride ?? defaultLang
+
+  const availableLangs = useMemo(() => {
+    const langs = new Set<string>()
+    for (const s of allSources) {
+      if (s.id !== '0' && s.id !== manga.source?.id && s.lang && s.lang !== 'all') {
+        langs.add(s.lang)
+      }
+    }
+    return [...langs].sort()
+  }, [allSources, manga.source?.id])
+
+  const fallbackQuery = useMemo(() => extractFallbackQuery(manga.title), [manga.title])
+
+  const stopSearch = (): void => {
+    searchRun.current += 1
+    setSearching(false)
+  }
+
+  const search = async (overrideQuery?: string): Promise<void> => {
+    const activeQuery = (overrideQuery ?? query).trim()
+    if (!activeQuery) return
+    if (overrideQuery !== undefined) setQuery(overrideQuery)
+
+    const runId = ++searchRun.current
     setSearching(true)
+    setSearched(false)
     setError('')
     setSelected(null)
     setTarget(null)
+    setCandidates([])
+    setFailed(0)
+
+    const others = prioritizeMigrationSources(allSources, {
+      currentSourceId: manga.source?.id,
+      targetLang,
+      sourceUsage,
+      maxSources: MAX_SOURCES,
+    })
+
+    if (others.length === 0) {
+      setProgress({ done: 0, total: 0 })
+      setSearching(false)
+      setSearched(true)
+      return
+    }
+
+    setProgress({ done: 0, total: others.length })
+
     try {
-      const nodes = sources?.sources.nodes ?? []
-      const current = nodes.find((s) => s.id === manga.source?.id)
-      // Same language as the current source: another language's edition is a
-      // different translation, with different chapter splits.
-      const others = nodes
-        .filter((s) => s.id !== manga.source?.id && s.id !== '0' && (!current || s.lang === current.lang))
-        .slice(0, MAX_SOURCES)
-      const responses = await Promise.allSettled(
+      await Promise.all(
         others.map((source) =>
           limitSearch(async () => {
-            const result = await request<SearchSourceMutation>(SEARCH_SOURCE_MUTATION, {
-              source: source.id,
-              query: manga.title,
-              page: 1,
-            })
-            return (result.fetchSourceManga?.mangas ?? []).slice(0, 8).map((hit) => ({
-              id: hit.id,
-              title: hit.title,
-              sourceId: source.id,
-              sourceName: source.displayName,
-            }))
+            if (searchRun.current !== runId) return
+            try {
+              const result = await withTimeout(
+                request<SearchSourceMutation>(SEARCH_SOURCE_MUTATION, {
+                  source: source.id,
+                  query: activeQuery,
+                  page: 1,
+                }),
+                SOURCE_TIMEOUT_MS,
+              )
+              if (searchRun.current !== runId) return
+              const hits = (result.fetchSourceManga?.mangas ?? []).slice(0, 8).map((hit) => ({
+                id: hit.id,
+                title: hit.title,
+                sourceId: source.id,
+                sourceName: source.displayName,
+              }))
+              if (hits.length > 0) {
+                setCandidates((prev) =>
+                  mergeMigrationCandidates(prev, hits, activeQuery, sourceUsage),
+                )
+              }
+            } catch {
+              if (searchRun.current !== runId) return
+              setFailed((n) => n + 1)
+            } finally {
+              if (searchRun.current === runId) {
+                setProgress((p) => ({ ...p, done: p.done + 1 }))
+              }
+            }
           }),
         ),
       )
-      const key = normalizeMangaTitle(manga.title)
-      const relevant = responses
-        .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-        .filter((hit) => {
-          const other = normalizeMangaTitle(hit.title)
-          return !!key && !!other && (other.includes(key) || key.includes(other))
-        })
-      // Exact title matches first.
-      relevant.sort(
-        (a, b) =>
-          Number(normalizeMangaTitle(b.title) === key) - Number(normalizeMangaTitle(a.title) === key),
-      )
-      setCandidates(relevant)
-      setFailed(responses.filter((r) => r.status === 'rejected').length)
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (searchRun.current === runId) setError(errorMessage(cause))
     } finally {
-      setSearching(false)
-      setSearched(true)
+      if (searchRun.current === runId) {
+        setSearching(false)
+        setSearched(true)
+      }
     }
   }
 
-  const select = async (candidate: Candidate): Promise<void> => {
+  const select = async (candidate: RankedMigrationCandidate): Promise<void> => {
+    // Picking a candidate while slow sources are still finishing stops them cleanly.
+    stopSearch()
     setSelected(candidate)
     setTarget(null)
     setLoadingTarget(true)
@@ -171,19 +294,92 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
     )
   }
 
-  const busy = searching || loadingTarget || copying
+  const busy = loadingTarget || copying
 
   return (
     <div className="mt-4 max-w-xl space-y-3 rounded-card bg-raised p-4 text-xs">
       <p className="leading-relaxed text-txt2">{t('migration.hint')}</p>
-      <div className="flex gap-2">
-        <Button small tone="neutral" disabled={busy} onClick={() => void search()}>
-          {searching ? t('migration.searching') : t('migration.find')}
-        </Button>
-        <Button small tone="ghost" disabled={copying} onClick={() => setOpen(false)}>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void search()
+        }}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <SearchField
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          disabled={copying}
+          placeholder={t('migration.queryPlaceholder')}
+          aria-label={t('migration.queryPlaceholder')}
+          className="min-w-44 flex-1 py-1.5 text-xs"
+        />
+
+        {availableLangs.length > 1 ? (
+          <select
+            value={targetLang}
+            disabled={searching || copying}
+            onChange={(e) => setLangOverride(e.target.value)}
+            aria-label={t('migration.language')}
+            className="rounded-full bg-bg/70 px-3 py-1.5 text-xs text-txt2 outline-none ring-1 ring-inset ring-line transition hover:bg-raised2 focus:ring-accent/60"
+          >
+            <option value="all" className="bg-raised text-txt">
+              {t('migration.allLanguages')}
+            </option>
+            {availableLangs.map((lang) => (
+              <option key={lang} value={lang} className="bg-raised text-txt">
+                {lang.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        {searching ? (
+          <Button type="button" small tone="danger" onClick={stopSearch}>
+            {t('migration.stop')}
+          </Button>
+        ) : (
+          <Button type="submit" small tone="neutral" disabled={busy || !query.trim()}>
+            {t('migration.find')}
+          </Button>
+        )}
+
+        <Button
+          type="button"
+          small
+          tone="ghost"
+          disabled={copying}
+          onClick={() => {
+            stopSearch()
+            setOpen(false)
+          }}
+        >
           {t('migration.cancel')}
         </Button>
-      </div>
+      </form>
+
+      {fallbackQuery && fallbackQuery.toLocaleLowerCase() !== query.trim().toLocaleLowerCase() ? (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-txt3">
+          <span>{t('migration.altHint')}</span>
+          <button
+            type="button"
+            disabled={copying}
+            onClick={() => void search(fallbackQuery)}
+            className="rounded-full bg-bg/60 px-2.5 py-0.5 text-txt2 ring-1 ring-inset ring-line transition hover:bg-raised2 hover:text-accent"
+          >
+            {t('migration.tryQuery', { query: fallbackQuery })}
+          </button>
+        </div>
+      ) : null}
+
+      {searching ? (
+        <p className="tnum text-txt3">
+          {progress.total > 0
+            ? t('migration.progress', { done: progress.done, total: progress.total })
+            : t('migration.searching')}
+        </p>
+      ) : null}
 
       {failed > 0 ? <p className="text-warn">{t('migration.failedSources', { n: failed })}</p> : null}
       {searched && !searching && candidates.length === 0 ? (
@@ -195,14 +391,20 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
           {candidates.map((c) => (
             <li key={`${c.sourceId}:${c.id}`}>
               <button
+                type="button"
                 onClick={() => void select(c)}
                 disabled={busy}
-                className={`block w-full rounded-card px-3 py-2 text-start ring-1 ring-inset transition hover:ring-accent ${
+                className={`flex w-full items-center justify-between gap-2 rounded-card px-3 py-2 text-start ring-1 ring-inset transition hover:ring-accent ${
                   selected?.id === c.id ? 'ring-accent' : 'ring-line'
                 }`}
               >
-                <span className="block text-txt" dir="auto">{c.title}</span>
-                <span className="text-txt3">{c.sourceName}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-txt" dir="auto">
+                    {c.title}
+                  </span>
+                  <span className="text-txt3">{c.sourceName}</span>
+                </span>
+                {c.tier === 'exact' ? <Chip tone="accent">{t('migration.exact')}</Chip> : null}
               </button>
             </li>
           ))}
@@ -213,7 +415,10 @@ export function SourceMigration({ manga }: { manga: Manga }): React.ReactNode {
 
       {target ? (
         <div className="space-y-2 border-t border-line pt-3">
-          <p className="text-txt2">{t('migration.matchCount', { matches: pairs.length, total: progressed })}</p>
+          <p className="tnum text-txt2">
+            {tp('manga.chapters', target.chapters.nodes.length)} ·{' '}
+            {t('migration.matchCount', { matches: pairs.length, total: progressed })}
+          </p>
           <Button tone="primary" small disabled={copying} onClick={() => void copy()}>
             {copying ? t('migration.copying') : t('migration.copy')}
           </Button>

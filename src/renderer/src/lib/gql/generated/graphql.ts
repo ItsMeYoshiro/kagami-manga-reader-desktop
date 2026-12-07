@@ -3842,6 +3842,11 @@ export type CopyReadChaptersMutationVariables = Exact<{
 
 export type CopyReadChaptersMutation = { updateChapters: { chapters: Array<{ id: number, isRead: boolean }> } | null };
 
+export type LibrarySourcesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type LibrarySourcesQuery = { mangas: { nodes: Array<{ sourceId: string }> } };
+
 export type FetchChapterPagesMutationVariables = Exact<{
   chapterId: Scalars['Int']['input'];
 }>;
