@@ -42,6 +42,7 @@ export const ar: Dictionary = {
   'grid.empty': 'لا يوجد محتوى هنا بعد.',
   'grid.progress': 'قُرئ {read} من أصل {total} فصل',
   'grid.inLibrary': 'في المكتبة',
+  'grid.totalChapters': '{n} ف',
   'browse.title': 'تصفّح',
   'browse.placeholder': 'ابحث في جميع مصادر هذه اللغة… (اتركه فارغًا للأكثر شيوعًا)',
   'browse.search': 'بحث',

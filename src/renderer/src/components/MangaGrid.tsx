@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { assetUrl } from '@/lib/gql/client'
 import { EmptyState } from '@/components/ui'
 import { useT } from '@/lib/i18n'
+import { DEFAULT_DISPLAY, type LibraryDisplaySettings } from '@/lib/library/controls'
 
 /**
  * The least a card needs. The extra fields are optional because the same grid
@@ -15,10 +16,17 @@ export type MangaCard = {
   inLibrary?: boolean
   unreadCount?: number
   downloadCount?: number
+  source?: { displayName?: string | null; lang?: string | null } | null
   chapters?: { totalCount: number }
 }
 
-export function MangaGrid({ items }: { items: MangaCard[] }): React.ReactNode {
+export function MangaGrid({
+  items,
+  display = DEFAULT_DISPLAY,
+}: {
+  items: MangaCard[]
+  display?: LibraryDisplaySettings
+}): React.ReactNode {
   const t = useT()
   if (items.length === 0) {
     return <EmptyState title={t('grid.empty')} />
@@ -27,13 +35,19 @@ export function MangaGrid({ items }: { items: MangaCard[] }): React.ReactNode {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-3.5 p-6">
       {items.map((m) => (
-        <CoverCard key={m.id} manga={m} />
+        <CoverCard key={m.id} manga={m} display={display} />
       ))}
     </div>
   )
 }
 
-export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
+export function CoverCard({
+  manga: m,
+  display = DEFAULT_DISPLAY,
+}: {
+  manga: MangaCard
+  display?: LibraryDisplaySettings
+}): React.ReactNode {
   const navigate = useNavigate()
   const t = useT()
 
@@ -41,6 +55,8 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
   const unread = m.unreadCount ?? 0
   const read = total - unread
   const progress = total > 0 && read > 0 ? read / total : 0
+  const langCode = display.showLanguage && m.source?.lang ? m.source.lang.toUpperCase() : null
+  const sourceName = display.showSource && m.source?.displayName ? m.source.displayName : null
 
   return (
     <button
@@ -59,11 +75,13 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
           />
         ) : null}
 
-        {/* Darkens the foot of the cover just enough for the title to stay
-            legible over any artwork, without becoming a solid band. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/92 via-black/50 to-transparent" />
+        {display.mode === 'overlay' ? (
+          /* Darkens the foot of the cover just enough for the title to stay
+             legible over any artwork, without becoming a solid band. */
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/92 via-black/50 to-transparent" />
+        ) : null}
 
-        {total > 0 ? (
+        {display.showProgressBar && total > 0 ? (
           /* The fore-edge. Manga is bound right to left, so the spine is on the
              right and the cut edge — the one that shows how much of a physical
              volume has gone by — is on the left.
@@ -80,13 +98,33 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
           </div>
         ) : null}
 
+        {langCode || sourceName ? (
+          <div className="pointer-events-none absolute top-2 start-2.5 flex max-w-[65%] flex-col items-start gap-1">
+            {langCode ? (
+              <span className="rounded-full bg-black/70 px-1.5 py-px text-[10px] leading-4 font-medium text-txt">
+                {langCode}
+              </span>
+            ) : null}
+            {sourceName ? (
+              <span className="max-w-full truncate rounded-full bg-black/70 px-1.5 py-px text-[10px] leading-4 font-medium text-txt2">
+                {sourceName}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="absolute top-2 end-2 flex flex-col items-end gap-1">
-          {unread > 0 ? (
+          {display.showTotalChaptersBadge && total > 0 ? (
+            <span className="tnum rounded-full bg-black/70 px-1.5 py-px text-[11px] leading-4 font-medium text-txt2">
+              {t('grid.totalChapters', { n: total })}
+            </span>
+          ) : null}
+          {display.showUnreadBadge && unread > 0 ? (
             <span className="tnum rounded-full bg-accent px-1.5 py-px text-[11px] leading-4 font-semibold text-accent-ink">
               {unread}
             </span>
           ) : null}
-          {m.downloadCount ? (
+          {display.showDownloadedBadge && m.downloadCount ? (
             <span className="tnum rounded-full bg-black/70 px-1.5 py-px text-[11px] leading-4 font-medium text-txt">
               ↓{m.downloadCount}
             </span>
@@ -98,13 +136,21 @@ export function CoverCard({ manga: m }: { manga: MangaCard }): React.ReactNode {
           ) : null}
         </div>
 
-        <p
-          className="absolute inset-x-2.5 bottom-2 line-clamp-2 font-display text-[12.5px] leading-tight font-medium text-white"
-          style={{ textShadow: '0 1px 3px rgba(0,0,0,.85)' }}
-        >
+        {display.mode === 'overlay' ? (
+          <p
+            className="absolute inset-x-2.5 bottom-2 line-clamp-2 font-display text-[12.5px] leading-tight font-medium text-white"
+            style={{ textShadow: '0 1px 3px rgba(0,0,0,.85)' }}
+          >
+            {m.title}
+          </p>
+        ) : null}
+      </div>
+
+      {display.mode === 'comfortable' ? (
+        <p className="mt-1.5 line-clamp-2 font-display text-[12.5px] leading-snug font-medium text-txt transition group-hover:text-accent">
           {m.title}
         </p>
-      </div>
+      ) : null}
     </button>
   )
 }
