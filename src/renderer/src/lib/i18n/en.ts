@@ -246,6 +246,15 @@ export const en: Dictionary = {
   'categories.view.folders': 'Folders',
   'categories.uncategorized': 'Uncategorized',
   'categories.openFolder': 'Open folder →',
+  'categories.manage': 'Manage categories',
+  'categories.manageTitle': 'Manage categories',
+  'categories.manageHint': 'Rename or reorder your categories. The order applies to both the filter bar and the folders view.',
+  'categories.rename': 'Rename',
+  'categories.save': 'Save',
+  'categories.cancel': 'Cancel',
+  'categories.duplicate': 'A category with that name already exists.',
+  'categories.moveUp': 'Move up',
+  'categories.moveDown': 'Move down',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'Switch source…',

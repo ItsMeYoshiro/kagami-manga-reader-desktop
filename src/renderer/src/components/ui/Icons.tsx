@@ -153,3 +153,19 @@ export function FilterIcon({ className }: Props): React.ReactNode {
     </svg>
   )
 }
+
+export function ArrowUpIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="18" height="18" aria-hidden="true">
+      <path d="M6 14l6-6 6 6" />
+    </svg>
+  )
+}
+
+export function ArrowDownIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="18" height="18" aria-hidden="true">
+      <path d="M6 10l6 6 6-6" />
+    </svg>
+  )
+}

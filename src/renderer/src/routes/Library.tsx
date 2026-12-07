@@ -10,6 +10,7 @@ import {
 } from '@/lib/library/shelves'
 import { MangaGrid } from '@/components/MangaGrid'
 import { CategoryRow } from '@/components/CategoryRow'
+import { CategoryManagerDialog } from '@/components/CategoryManagerDialog'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
@@ -42,6 +43,7 @@ export function Library(): React.ReactNode {
   // when the update will run, so trusting it produced a false warning. We read
   // the real state (from the subscription) a moment after triggering instead.
   const [nothingUpdated, setNothingUpdated] = useState(false)
+  const [managingCategories, setManagingCategories] = useState(false)
   const latest = useRef({ running, total, skipped })
   useEffect(() => {
     latest.current = { running, total, skipped }
@@ -159,13 +161,21 @@ export function Library(): React.ReactNode {
             ))}
           </div>
 
-          <div className="flex shrink-0 gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <FilterChip active={!stacked} onClick={() => setStacked(false)}>
               {t('categories.view.grid')}
             </FilterChip>
             <FilterChip active={stacked} onClick={() => setStacked(true)}>
               {t('categories.view.folders')}
             </FilterChip>
+            <Button
+              tone="ghost"
+              small
+              className="ms-1"
+              onClick={() => setManagingCategories(true)}
+            >
+              {t('categories.manage')}
+            </Button>
           </div>
         </div>
       ) : null}
@@ -218,6 +228,12 @@ export function Library(): React.ReactNode {
           <MangaGrid items={shown} />
         )}
       </div>
+
+      <CategoryManagerDialog
+        open={managingCategories}
+        onClose={() => setManagingCategories(false)}
+        counts={countsByCategory}
+      />
     </div>
   )
 }
