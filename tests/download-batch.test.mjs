@@ -83,33 +83,45 @@ test('filterChapters shows all chapters or downloaded only while preserving orde
   )
 })
 
-test('applyDownloadUpdates ignores late non-QUEUED events for removed or unknown chapters', () => {
+test('applyDownloadUpdates does not resurrect cancelled chapters and flags unknown non-QUEUED deltas for refresh', () => {
   const initial = [
     { position: 0, state: 'DOWNLOADING', chapter: { id: 1 } },
     { position: 1, state: 'QUEUED', chapter: { id: 2 } },
   ]
 
-  // Cancelling chapter 1 followed by a late STOPPED/PROGRESS event must not resurrect it.
+  // Cancelling chapter 1 followed by a late STOPPED/PROGRESS event in the same batch must not resurrect it or trigger a refresh.
   const afterCancel = applyDownloadUpdates(initial, [
     { type: 'DEQUEUED', download: { position: 0, state: 'QUEUED', chapter: { id: 1 } } },
     { type: 'STOPPED', download: { position: 0, state: 'QUEUED', chapter: { id: 1 } } },
     { type: 'PROGRESS', download: { position: 0, state: 'QUEUED', chapter: { id: 1 } } },
   ])
   assert.deepEqual(
-    afterCancel.map((i) => i.chapter.id),
+    afterCancel.queue.map((i) => i.chapter.id),
     [2],
   )
+  assert.equal(afterCancel.needsRefresh, false)
 
-  // Updating an existing item and adding a newly QUEUED item still works in position order.
-  const afterQueueAndProgress = applyDownloadUpdates(afterCancel, [
+  // Updating an existing item and adding a newly QUEUED item still works in position order without a refresh.
+  const afterQueueAndProgress = applyDownloadUpdates(afterCancel.queue, [
     { type: 'PROGRESS', download: { position: 1, state: 'DOWNLOADING', chapter: { id: 2 } } },
     { type: 'QUEUED', download: { position: 0, state: 'QUEUED', chapter: { id: 3 } } },
   ])
   assert.deepEqual(
-    afterQueueAndProgress.map((i) => ({ id: i.chapter.id, state: i.state })),
+    afterQueueAndProgress.queue.map((i) => ({ id: i.chapter.id, state: i.state })),
     [
       { id: 3, state: 'QUEUED' },
       { id: 2, state: 'DOWNLOADING' },
     ],
   )
+  assert.equal(afterQueueAndProgress.needsRefresh, false)
+
+  // A PROGRESS event for an unseen chapter (e.g. enqueued externally within the 1s sample) leaves the queue clean and requests an authoritative refresh.
+  const afterExternalStart = applyDownloadUpdates(afterQueueAndProgress.queue, [
+    { type: 'PROGRESS', download: { position: 2, state: 'DOWNLOADING', chapter: { id: 99 } } },
+  ])
+  assert.deepEqual(
+    afterExternalStart.queue.map((i) => i.chapter.id),
+    [3, 2],
+  )
+  assert.equal(afterExternalStart.needsRefresh, true)
 })
