@@ -10,11 +10,15 @@ import {
 } from '@/lib/downloads/batch'
 import { cancelDownloads, retryDownloads } from '@/lib/downloads/actions'
 import {
+  DEFAULT_CHAPTER_FILTERS,
   activeChapterFilterCount,
+  cycleTriFilter,
   queryChapters,
   scopedChapterDownloadTargets,
+  type ChapterFilterKey,
+  type ChapterFilterState,
 } from '@/lib/chapters/controls'
-import { resetChapterFilters, useChapterView } from '@/lib/chapters/viewStore'
+import { useChapterView } from '@/lib/chapters/viewStore'
 import { ChapterViewMenu } from '@/components/ChapterViewMenu'
 import { Button, ErrorNote, IconButton } from '@/components/ui'
 import {
@@ -53,7 +57,8 @@ export function ChapterList({
   const navigate = useNavigate()
   const { t, tp, language } = useLanguage()
   const { byChapter, refresh } = useDownloads()
-  const { filters, sort, display } = useChapterView()
+  const { sort, display } = useChapterView()
+  const [filters, setFilters] = useState<ChapterFilterState>(DEFAULT_CHAPTER_FILTERS)
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [selecting, setSelecting] = useState(false)
@@ -80,9 +85,15 @@ export function ChapterList({
     anchorId.current = null
   }
 
-  // Navigating to a different title must not carry selection state across.
+  const toggleFilter = (key: ChapterFilterKey): void => {
+    setFilters((prev) => ({ ...prev, [key]: cycleTriFilter(prev[key]) }))
+  }
+  const resetFilters = (): void => setFilters(DEFAULT_CHAPTER_FILTERS)
+
+  // Navigating to a different title must not carry selection or filter state across.
   useEffect(() => {
     setMenuOpen(false)
+    setFilters(DEFAULT_CHAPTER_FILTERS)
     setSelecting(false)
     setSelected(new Set())
     setPendingIds(new Set())
@@ -284,7 +295,11 @@ export function ChapterList({
 
           {chapters.length > 0 ? (
             <>
-              <ChapterViewMenu />
+              <ChapterViewMenu
+                filters={filters}
+                onToggleFilter={toggleFilter}
+                onResetFilters={resetFilters}
+              />
 
               <div className="relative">
                 <Button
@@ -421,7 +436,7 @@ export function ChapterList({
         <p className="px-6 py-4 text-[13px] text-txt3">
           {t('chapters.filter.empty')}{' '}
           <button
-            onClick={resetChapterFilters}
+            onClick={resetFilters}
             className="font-medium text-accent hover:underline"
           >
             {t('chapters.filter.clear')}
