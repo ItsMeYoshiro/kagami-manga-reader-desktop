@@ -3667,6 +3667,13 @@ export type UpdateCategoryOrderMutationVariables = Exact<{
 
 export type UpdateCategoryOrderMutation = { updateCategoryOrder: { categories: Array<{ id: number, order: number }> } | null };
 
+export type DeleteCategoryMutationVariables = Exact<{
+  id: Scalars['Int']['input'];
+}>;
+
+
+export type DeleteCategoryMutation = { deleteCategory: { category: { id: number } | null } | null };
+
 export type UpdateMangaCategoriesMutationVariables = Exact<{
   id: Scalars['Int']['input'];
   add?: InputMaybe<Array<Scalars['Int']['input']> | Scalars['Int']['input']>;

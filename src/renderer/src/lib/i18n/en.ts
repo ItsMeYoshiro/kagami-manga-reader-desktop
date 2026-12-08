@@ -336,6 +336,11 @@ export const en: Dictionary = {
   'categories.reserved': '"{name}" can’t be used — please choose a different name.',
   'categories.moveUp': 'Move up',
   'categories.moveDown': 'Move down',
+  'categories.delete': 'Delete',
+  'categories.deleteConfirmTitle': 'Delete "{name}"?',
+  'categories.deleteConfirmBody_one': 'This category has {n} title. Deleting it will not remove any titles from your library — it will simply be unassigned from this category.',
+  'categories.deleteConfirmBody_other': 'This category has {n} titles. Deleting it will not remove any titles from your library — they will simply be unassigned from this category.',
+  'categories.deleteConfirmEmpty': 'This category is empty. Deleting it will not remove any titles from your library.',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'Switch source…',

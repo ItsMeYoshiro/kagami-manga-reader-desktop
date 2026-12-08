@@ -336,6 +336,11 @@ export const ptBR = {
   'categories.reserved': '"{name}" não pode ser usado — escolha outro nome.',
   'categories.moveUp': 'Mover para cima',
   'categories.moveDown': 'Mover para baixo',
+  'categories.delete': 'Excluir',
+  'categories.deleteConfirmTitle': 'Excluir "{name}"?',
+  'categories.deleteConfirmBody_one': 'Esta categoria tem {n} título. Excluí-la não remove nenhum título da biblioteca — ele apenas sairá desta categoria.',
+  'categories.deleteConfirmBody_other': 'Esta categoria tem {n} títulos. Excluí-la não remove nenhum título da biblioteca — eles apenas sairão desta categoria.',
+  'categories.deleteConfirmEmpty': 'Esta categoria está vazia. Excluí-la não remove nenhum título da biblioteca.',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'Trocar de fonte…',

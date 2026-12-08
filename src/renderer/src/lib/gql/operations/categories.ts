@@ -54,6 +54,16 @@ export const UPDATE_CATEGORY_ORDER_MUTATION = gql`
   }
 `
 
+export const DELETE_CATEGORY_MUTATION = gql`
+  mutation DeleteCategory($id: Int!) {
+    deleteCategory(input: { categoryId: $id }) {
+      category {
+        id
+      }
+    }
+  }
+`
+
 export const UPDATE_MANGA_CATEGORIES_MUTATION = gql`
   mutation UpdateMangaCategories($id: Int!, $add: [Int!], $remove: [Int!]) {
     updateMangaCategories(

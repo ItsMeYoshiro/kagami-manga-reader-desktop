@@ -9,17 +9,19 @@ import {
 } from '@/lib/library/shelves'
 import {
   CREATE_CATEGORY_MUTATION,
+  DELETE_CATEGORY_MUTATION,
   UPDATE_CATEGORY_MUTATION,
   UPDATE_CATEGORY_ORDER_MUTATION,
 } from '@/lib/gql/operations/categories'
 import type {
   CategoriesQuery,
   CreateCategoryMutation,
+  DeleteCategoryMutation,
   UpdateCategoryMutation,
   UpdateCategoryOrderMutation,
 } from '@/lib/gql/generated/graphql'
 import { Button, IconButton, SearchField } from '@/components/ui'
-import { ArrowDownIcon, ArrowUpIcon } from '@/components/ui/Icons'
+import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from '@/components/ui/Icons'
 import { errorMessage } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 
@@ -40,10 +42,16 @@ export function CategoryManagerDialog({
   const qc = useQueryClient()
   const categories = useCategories().data ?? []
   const dialog = useRef<HTMLDialogElement>(null)
+  const confirmDialog = useRef<HTMLDialogElement>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
   const [newName, setNewName] = useState('')
   const [nameIssue, setNameIssue] = useState<CategoryNameIssue | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: number
+    name: string
+    count: number
+  } | null>(null)
 
   useEffect(() => {
     const d = dialog.current
@@ -51,6 +59,13 @@ export function CategoryManagerDialog({
     if (open && !d.open) d.showModal()
     if (!open && d.open) d.close()
   }, [open])
+
+  useEffect(() => {
+    const d = confirmDialog.current
+    if (!d) return
+    if (pendingDelete && !d.open) d.showModal()
+    if (!pendingDelete && d.open) d.close()
+  }, [pendingDelete])
 
   const resetEdit = (): void => {
     setEditingId(null)
@@ -89,7 +104,16 @@ export function CategoryManagerDialog({
     onSuccess: refresh,
   })
 
-  const busy = create.isPending || rename.isPending || reorder.isPending
+  const remove = useMutation({
+    mutationFn: (id: number) => request<DeleteCategoryMutation>(DELETE_CATEGORY_MUTATION, { id }),
+    onSuccess: () => {
+      setPendingDelete(null)
+      resetEdit()
+      refresh()
+    },
+  })
+
+  const busy = create.isPending || rename.isPending || reorder.isPending || remove.isPending
 
   const startEdit = (id: number, currentName: string): void => {
     create.reset()
@@ -140,22 +164,25 @@ export function CategoryManagerDialog({
     reorder.mutate({ id: cat.id, position })
   }
 
-  const serverError = create.error ?? rename.error ?? reorder.error
+  const serverError = create.error ?? rename.error ?? reorder.error ?? remove.error
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={() => {
-        resetEdit()
-        setNewName('')
-        create.reset()
-        onClose()
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose()
-      }}
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-panel bg-raised p-0 text-txt shadow-2xl shadow-black/60 ring-1 ring-line backdrop:bg-black/60"
-    >
+    <>
+      <dialog
+        ref={dialog}
+        onClose={() => {
+          resetEdit()
+          setNewName('')
+          setPendingDelete(null)
+          create.reset()
+          remove.reset()
+          onClose()
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !busy) onClose()
+        }}
+        className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-panel bg-raised p-0 text-txt shadow-2xl shadow-black/60 ring-1 ring-line backdrop:bg-black/60"
+      >
       <div className="space-y-4 p-5 text-[13px]">
         <div>
           <h2 className="font-display text-lg">{t('categories.manageTitle')}</h2>
@@ -268,6 +295,17 @@ export function CategoryManagerDialog({
                     >
                       <ArrowDownIcon />
                     </IconButton>
+
+                    <IconButton
+                      label={t('categories.delete')}
+                      disabled={busy}
+                      onClick={() => {
+                        remove.reset()
+                        setPendingDelete({ id: c.id, name: c.name, count })
+                      }}
+                    >
+                      <TrashIcon className="h-4 w-4 text-txt3 transition hover:text-danger" />
+                    </IconButton>
                   </>
                 )}
               </li>
@@ -295,5 +333,46 @@ export function CategoryManagerDialog({
         </div>
       </div>
     </dialog>
+
+    <dialog
+      ref={confirmDialog}
+      onClose={() => setPendingDelete(null)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !remove.isPending) setPendingDelete(null)
+      }}
+      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-panel bg-raised p-0 text-txt shadow-2xl shadow-black/70 ring-1 ring-line backdrop:bg-black/60"
+    >
+      {pendingDelete ? (
+        <div className="space-y-4 p-5 text-[13px]">
+          <div>
+            <h3 className="font-display text-base">
+              {t('categories.deleteConfirmTitle', { name: pendingDelete.name })}
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-txt3">
+              {pendingDelete.count > 0
+                ? tp('categories.deleteConfirmBody', pendingDelete.count)
+                : t('categories.deleteConfirmEmpty')}
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              tone="ghost"
+              disabled={remove.isPending}
+              onClick={() => setPendingDelete(null)}
+            >
+              {t('categories.cancel')}
+            </Button>
+            <Button
+              tone="danger"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(pendingDelete.id)}
+            >
+              {t('categories.delete')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </dialog>
+    </>
   )
 }
