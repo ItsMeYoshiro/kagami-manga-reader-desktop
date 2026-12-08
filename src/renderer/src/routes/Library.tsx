@@ -28,7 +28,7 @@ import {
   SearchField,
   TopBar,
 } from '@/components/ui'
-import { CloseIcon, RefreshIcon } from '@/components/ui/Icons'
+import { CloseIcon, RefreshIcon, SearchIcon } from '@/components/ui/Icons'
 import {
   STOP_UPDATE_MUTATION,
   UPDATE_LIBRARY_MUTATION,
@@ -57,6 +57,8 @@ export function Library(): React.ReactNode {
   // the real state (from the subscription) a moment after triggering instead.
   const [nothingUpdated, setNothingUpdated] = useState(false)
   const [managingCategories, setManagingCategories] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchWrap = useRef<HTMLDivElement>(null)
   const latest = useRef({ running, total, skipped })
   useEffect(() => {
     latest.current = { running, total, skipped }
@@ -201,7 +203,7 @@ export function Library(): React.ReactNode {
       </TopBar>
 
       {items.length > 0 ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-surface px-6 pb-3">
+        <div className="flex shrink-0 items-center gap-2 bg-surface px-6 pb-3">
           {categories.length > 0 ? (
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
               <FilterChip active={!stacked && category === null} onClick={() => pick(null)}>
@@ -222,8 +224,88 @@ export function Library(): React.ReactNode {
             <div className="flex-1" />
           )}
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <div className="relative w-48 max-w-full">
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Narrow-screen (< 1024px) floating search popover so category chips stay visible. */}
+            <div className="relative lg:hidden">
+              <button
+                type="button"
+                aria-label={t('library.search.placeholder')}
+                title={t('library.search.placeholder')}
+                aria-haspopup="dialog"
+                aria-expanded={searchOpen}
+                onClick={() => {
+                  setSearchOpen((v) => {
+                    const next = !v
+                    if (next) {
+                      requestAnimationFrame(() =>
+                        searchWrap.current?.querySelector('input')?.focus(),
+                      )
+                    }
+                    return next
+                  })
+                }}
+                className={`relative inline-grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+                  searchOpen || search
+                    ? 'bg-raised2 text-txt ring-1 ring-inset ring-accent/50'
+                    : 'text-txt2 ring-1 ring-inset ring-line hover:bg-raised2 hover:text-txt'
+                }`}
+              >
+                <SearchIcon className="h-[17px] w-[17px]" />
+                {search && !searchOpen ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -end-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-surface"
+                  />
+                ) : null}
+              </button>
+
+              {searchOpen ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label={t('filters.close')}
+                    onClick={() => setSearchOpen(false)}
+                    className="fixed inset-0 z-40 cursor-default"
+                  />
+                  <div
+                    ref={searchWrap}
+                    role="dialog"
+                    aria-label={t('library.search.placeholder')}
+                    className="absolute end-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-panel bg-raised p-2 shadow-2xl shadow-black/60 ring-1 ring-line"
+                  >
+                    <div className="relative">
+                      <SearchField
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            e.stopPropagation()
+                            if (search) setSearch('')
+                            else setSearchOpen(false)
+                          }
+                        }}
+                        placeholder={t('library.search.placeholder')}
+                        aria-label={t('library.search.placeholder')}
+                        className="w-full py-1.5 pe-8 text-xs"
+                      />
+                      {search ? (
+                        <button
+                          type="button"
+                          aria-label={t('library.search.clear')}
+                          onClick={() => setSearch('')}
+                          className="absolute inset-y-0 end-1.5 my-auto grid h-6 w-6 place-items-center rounded-full text-txt3 transition hover:bg-raised2 hover:text-txt"
+                        >
+                          <CloseIcon className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            {/* Wide-screen (>= 1024px) always-visible inline search field. */}
+            <div className="relative hidden w-48 lg:block">
               <SearchField
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

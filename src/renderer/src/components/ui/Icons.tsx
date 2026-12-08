@@ -34,6 +34,15 @@ export function BrowseIcon({ className }: Props): React.ReactNode {
   )
 }
 
+export function SearchIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="24" height="24" aria-hidden="true">
+      <circle cx="11" cy="11" r="6.8" />
+      <path d="M16 16l4.2 4.2" />
+    </svg>
+  )
+}
+
 export function DownloadIcon({ className }: Props): React.ReactNode {
   return (
     <svg {...base} className={className} width="24" height="24" aria-hidden="true">
