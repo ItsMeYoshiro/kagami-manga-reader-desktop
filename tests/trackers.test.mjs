@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { loadUtility } from './helpers.mjs'
 
 const oauth = await loadUtility('../src/shared/trackerOAuth.ts')
+const fmt = await loadUtility('../src/renderer/src/lib/trackers/format.ts')
 
 test('isSafeHttpsUrl accepts HTTPS tracker URLs and rejects unsafe schemes', () => {
   assert.equal(oauth.isSafeHttpsUrl('https://myanimelist.net/v1/oauth2/authorize?client_id=1'), true)
@@ -117,4 +118,27 @@ test('normalizeManualCallbackUrl accepts valid pasted OAuth URLs and rejects noi
   assert.equal(oauth.normalizeManualCallbackUrl('https://suwayomi.org/tracker-oauth'), null)
   assert.equal(oauth.normalizeManualCallbackUrl('javascript:alert(1)?code=1'), null)
   assert.equal(oauth.normalizeManualCallbackUrl('not a url'), null)
+})
+
+test('reading dates round-trip between UTC YYYY-MM-DD and Suwayomi LongString epoch ms', () => {
+  const ms = fmt.dateInputToEpochMs('2026-12-07')
+  assert.equal(ms, String(Date.UTC(2026, 11, 7)))
+  assert.equal(fmt.epochMsToDateInput(ms), '2026-12-07')
+  assert.equal(fmt.epochMsToDateInput('0'), '')
+  assert.equal(fmt.epochMsToDateInput(null), '')
+  assert.equal(fmt.dateInputToEpochMs(''), '0')
+  assert.equal(fmt.dateInputToEpochMs('2026-02-31'), '0')
+  assert.equal(fmt.dateInputToEpochMs('bad'), '0')
+})
+
+test('chapter progress parsing handles decimals and rejects invalid numbers', () => {
+  assert.equal(fmt.parseChapterInput('12'), 12)
+  assert.equal(fmt.parseChapterInput('12.5'), 12.5)
+  assert.equal(fmt.parseChapterInput('12,5'), 12.5)
+  assert.equal(fmt.parseChapterInput('0'), 0)
+  assert.equal(fmt.parseChapterInput('-1'), null)
+  assert.equal(fmt.parseChapterInput(''), null)
+  assert.equal(fmt.parseChapterInput('abc'), null)
+  assert.equal(fmt.formatChapterProgress(12.5, 100), '12.5 / 100')
+  assert.equal(fmt.formatChapterProgress(7, 0), '7')
 })

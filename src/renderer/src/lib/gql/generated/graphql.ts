@@ -3902,7 +3902,7 @@ export type PopularSourceMutation = { fetchSourceManga: { hasNextPage: boolean, 
 export type TrackersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type TrackersQuery = { trackers: { nodes: Array<{ id: number, name: string, icon: string, isLoggedIn: boolean, isTokenExpired: boolean }> } };
+export type TrackersQuery = { trackers: { nodes: Array<{ id: number, name: string, icon: string, isLoggedIn: boolean, isTokenExpired: boolean, supportsPrivateTracking: boolean, supportsReadingDates: boolean, supportsTrackDeletion: boolean, scores: Array<string>, statuses: Array<{ value: number, name: string }> }> } };
 
 export type TrackerAuthUrlQueryVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -3934,3 +3934,63 @@ export type LogoutTrackerMutationVariables = Exact<{
 
 
 export type LogoutTrackerMutation = { logoutTracker: { tracker: { id: number, isLoggedIn: boolean, isTokenExpired: boolean } } };
+
+export type MangaTrackRecordsQueryVariables = Exact<{
+  mangaId: Scalars['Int']['input'];
+}>;
+
+
+export type MangaTrackRecordsQuery = { trackRecords: { nodes: Array<{ id: number, mangaId: number, trackerId: number, remoteId: string, libraryId: string | null, title: string, lastChapterRead: number, totalChapters: number, status: number, score: number, displayScore: string, startDate: string, finishDate: string, private: boolean, remoteUrl: string }> } };
+
+export type SearchTrackerQueryVariables = Exact<{
+  trackerId: Scalars['Int']['input'];
+  query: Scalars['String']['input'];
+}>;
+
+
+export type SearchTrackerQuery = { searchTracker: { trackSearches: Array<{ remoteId: string, title: string, publishingStatus: string, publishingType: string, startDate: string, summary: string, totalChapters: number, trackingUrl: string }> } };
+
+export type BindTrackMutationVariables = Exact<{
+  mangaId: Scalars['Int']['input'];
+  trackerId: Scalars['Int']['input'];
+  remoteId: Scalars['LongString']['input'];
+  private?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type BindTrackMutation = { bindTrack: { trackRecord: { id: number, mangaId: number, trackerId: number, remoteId: string, title: string, lastChapterRead: number, totalChapters: number, status: number, score: number, displayScore: string, startDate: string, finishDate: string, private: boolean, remoteUrl: string } } };
+
+export type UpdateTrackMutationVariables = Exact<{
+  recordId: Scalars['Int']['input'];
+  status?: InputMaybe<Scalars['Int']['input']>;
+  lastChapterRead?: InputMaybe<Scalars['Float']['input']>;
+  scoreString?: InputMaybe<Scalars['String']['input']>;
+  startDate?: InputMaybe<Scalars['LongString']['input']>;
+  finishDate?: InputMaybe<Scalars['LongString']['input']>;
+  private?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type UpdateTrackMutation = { updateTrack: { trackRecord: { id: number, lastChapterRead: number, totalChapters: number, status: number, score: number, displayScore: string, startDate: string, finishDate: string, private: boolean } | null } };
+
+export type FetchTrackMutationVariables = Exact<{
+  recordId: Scalars['Int']['input'];
+}>;
+
+
+export type FetchTrackMutation = { fetchTrack: { trackRecord: { id: number, lastChapterRead: number, totalChapters: number, status: number, score: number, displayScore: string, startDate: string, finishDate: string, private: boolean } } };
+
+export type UnbindTrackMutationVariables = Exact<{
+  recordId: Scalars['Int']['input'];
+  deleteRemoteTrack?: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type UnbindTrackMutation = { unbindTrack: { trackRecord: { id: number } | null } };
+
+export type TrackProgressMutationVariables = Exact<{
+  mangaId: Scalars['Int']['input'];
+}>;
+
+
+export type TrackProgressMutation = { trackProgress: { trackRecords: Array<{ id: number, lastChapterRead: number, status: number }> } | null };
