@@ -29,6 +29,7 @@ import {
   TrashIcon,
 } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
+import { syncTrackProgress } from '@/lib/trackers/sync'
 import { UPDATE_CHAPTER_MUTATION } from '@/lib/gql/operations/manga'
 import {
   DELETE_DOWNLOADS_MUTATION,
@@ -125,7 +126,10 @@ export function ChapterList({
   const toggleRead = useMutation({
     mutationFn: (vars: { id: number; isRead: boolean }) =>
       request<UpdateChapterMutation>(UPDATE_CHAPTER_MUTATION, vars),
-    onSuccess: invalidate,
+    onSuccess: (_data, vars) => {
+      invalidate()
+      if (vars.isRead) syncTrackProgress(mangaId, qc)
+    },
   })
 
   // The queue itself arrives over the subscription; these mutations only push

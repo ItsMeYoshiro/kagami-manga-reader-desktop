@@ -53,6 +53,27 @@ export function SettingsMenu(): React.ReactNode {
           </span>
         </button>
         <button
+          role="menuitemcheckbox"
+          aria-checked={prefs.autoSyncTrackers}
+          onClick={() => setPreferences({ autoSyncTrackers: !prefs.autoSyncTrackers })}
+          className="flex w-full items-start gap-3 rounded-card px-3 py-2.5 text-start transition hover:bg-raised2"
+        >
+          <span
+            aria-hidden="true"
+            className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-[5px] text-[10px] leading-none transition ${
+              prefs.autoSyncTrackers ? 'bg-accent text-accent-ink' : 'ring-1 ring-line ring-inset'
+            }`}
+          >
+            {prefs.autoSyncTrackers ? '✓' : ''}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] text-txt">{t('settings.autoSyncTrackers')}</span>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-txt3">
+              {t('settings.autoSyncTrackersHint')}
+            </span>
+          </span>
+        </button>
+        <button
           role="menuitem"
           onClick={() => {
             close()

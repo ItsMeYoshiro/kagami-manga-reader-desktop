@@ -4,9 +4,11 @@ import { useSyncExternalStore } from 'react'
 export interface Preferences {
   /** Ask GitHub once per launch whether a newer release exists. */
   checkForUpdates: boolean
+  /** Push completed chapters to bound trackers automatically. */
+  autoSyncTrackers: boolean
 }
 
-const DEFAULTS: Preferences = { checkForUpdates: true }
+const DEFAULTS: Preferences = { checkForUpdates: true, autoSyncTrackers: true }
 const KEY = 'kagami.preferences'
 
 function load(): Preferences {
@@ -22,6 +24,10 @@ function load(): Preferences {
         typeof parsed.checkForUpdates === 'boolean'
           ? parsed.checkForUpdates
           : DEFAULTS.checkForUpdates,
+      autoSyncTrackers:
+        typeof parsed.autoSyncTrackers === 'boolean'
+          ? parsed.autoSyncTrackers
+          : DEFAULTS.autoSyncTrackers,
     }
   } catch {
     return DEFAULTS
@@ -52,6 +58,10 @@ export function setPreferences(patch: Partial<Preferences>): void {
     /* not persisted; the choice still holds for this session */
   }
   for (const listener of listeners) listener()
+}
+
+export function getPreferences(): Preferences {
+  return current
 }
 
 export function usePreferences(): Preferences {
