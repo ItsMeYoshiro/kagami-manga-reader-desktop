@@ -29,6 +29,19 @@ export function MangaDetail(): React.ReactNode {
   const qc = useQueryClient()
   const { t, tp } = useLanguage()
   const [expanded, setExpanded] = useState(false)
+  const [coverOpen, setCoverOpen] = useState(false)
+  const coverDialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    setCoverOpen(false)
+  }, [mangaId])
+
+  useEffect(() => {
+    const d = coverDialog.current
+    if (!d) return
+    if (coverOpen && !d.open) d.showModal()
+    if (!coverOpen && d.open) d.close()
+  }, [coverOpen])
 
   const detail = useQuery({
     queryKey: ['manga', mangaId],
@@ -131,9 +144,18 @@ export function MangaDetail(): React.ReactNode {
 
           <div className="mt-4 flex flex-col gap-6 pb-6 md:flex-row">
             <div className="w-40 shrink-0">
-              <div className="aspect-2/3 overflow-hidden rounded-panel bg-raised shadow-2xl shadow-black/60 ring-1 ring-white/10">
-                {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : null}
-              </div>
+              {cover ? (
+                <button
+                  type="button"
+                  onClick={() => setCoverOpen(true)}
+                  aria-label={t('manga.openCover')}
+                  className="block aspect-2/3 w-full cursor-zoom-in overflow-hidden rounded-panel bg-raised shadow-2xl shadow-black/60 ring-1 ring-white/10 transition hover:ring-accent/50"
+                >
+                  <img src={cover} alt="" className="h-full w-full object-cover" />
+                </button>
+              ) : (
+                <div className="aspect-2/3 overflow-hidden rounded-panel bg-raised shadow-2xl shadow-black/60 ring-1 ring-white/10" />
+              )}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -242,6 +264,24 @@ export function MangaDetail(): React.ReactNode {
           onRetry={() => hydrate.mutate()}
         />
       </div>
+
+      {cover ? (
+        <dialog
+          ref={coverDialog}
+          aria-label={manga.title}
+          onClose={() => setCoverOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCoverOpen(false)
+          }}
+          className="m-auto max-h-[92vh] max-w-[92vw] overflow-visible bg-transparent p-0 backdrop:bg-black/80"
+        >
+          <img
+            src={cover}
+            alt={manga.title}
+            className="max-h-[90vh] max-w-[90vw] rounded-panel object-contain shadow-2xl shadow-black/80 ring-1 ring-white/10"
+          />
+        </dialog>
+      ) : null}
     </div>
   )
 }
