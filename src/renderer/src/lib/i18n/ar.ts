@@ -300,6 +300,14 @@ export const ar: Dictionary = {
   'categories.reserved': 'لا يمكن استخدام «{name}» — يرجى اختيار اسم آخر.',
   'categories.moveUp': 'تحريك لأعلى',
   'categories.moveDown': 'تحريك لأسفل',
+  'categories.delete': 'حذف',
+  'categories.deleteConfirmTitle': 'حذف «{name}»؟',
+  'categories.deleteConfirmBody_one': 'يحتوي هذا التصنيف على {n} عنوان. لن يؤدي حذفه إلى إزالة أي عناوين من مكتبتك — ستُفك نسبتها عن هذا التصنيف فقط.',
+  'categories.deleteConfirmBody_two': 'يحتوي هذا التصنيف على {n} عنوانين. لن يؤدي حذفه إلى إزالة أي عناوين من مكتبتك — ستُفك نسبتها عن هذا التصنيف فقط.',
+  'categories.deleteConfirmBody_few': 'يحتوي هذا التصنيف على {n} عناوين. لن يؤدي حذفه إلى إزالة أي عناوين من مكتبتك — ستُفك نسبتها عن هذا التصنيف فقط.',
+  'categories.deleteConfirmBody_many': 'يحتوي هذا التصنيف على {n} عنوانًا. لن يؤدي حذفه إلى إزالة أي عناوين من مكتبتك — ستُفك نسبتها عن هذا التصنيف فقط.',
+  'categories.deleteConfirmBody_other': 'يحتوي هذا التصنيف على {n} عنوان. لن يؤدي حذفه إلى إزالة أي عناوين من مكتبتك — ستُفك نسبتها عن هذا التصنيف فقط.',
+  'categories.deleteConfirmEmpty': 'هذا التصنيف فارغ. لن يؤدي حذفه إلى إزالة أي عناوين من مكتبتك.',
 
   // --- source migration -------------------------------------------------------
   'migration.open': 'تغيير المصدر…',
