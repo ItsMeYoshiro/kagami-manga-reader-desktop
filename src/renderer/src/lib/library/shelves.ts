@@ -61,10 +61,13 @@ export interface GroupedLibrary<T extends ShelfManga> {
  * A title filed in multiple categories appears on each of those shelves.
  * Titles not assigned to any visible category are collected into
  * `uncategorized` so nothing in the library disappears in the stacked view.
+ * When `hideEmpty` is set (e.g. while a search or filter is active), shelves
+ * with no matching titles are omitted rather than claiming to be empty.
  */
 export function groupLibraryByCategory<T extends ShelfManga>(
   items: readonly T[],
   categories: readonly { id: number; name: string }[],
+  options?: { hideEmpty?: boolean },
 ): GroupedLibrary<T> {
   const visibleIds = new Set(categories.map((c) => c.id))
   const byCategory = new Map<number, T[]>(categories.map((c) => [c.id, []]))
@@ -80,16 +83,20 @@ export function groupLibraryByCategory<T extends ShelfManga>(
     if (!placed) uncategorizedItems.push(m)
   }
 
+  const shelves: CategoryShelf<T>[] = []
+  for (const c of categories) {
+    const shelfItems = byCategory.get(c.id) ?? []
+    if (options?.hideEmpty && shelfItems.length === 0) continue
+    shelves.push({
+      id: c.id,
+      name: c.name,
+      items: shelfItems,
+      summary: summarizeShelf(shelfItems),
+    })
+  }
+
   return {
-    shelves: categories.map((c) => {
-      const shelfItems = byCategory.get(c.id) ?? []
-      return {
-        id: c.id,
-        name: c.name,
-        items: shelfItems,
-        summary: summarizeShelf(shelfItems),
-      }
-    }),
+    shelves,
     uncategorized: {
       items: uncategorizedItems,
       summary: summarizeShelf(uncategorizedItems),

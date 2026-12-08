@@ -50,6 +50,13 @@ test('groupLibraryByCategory preserves category order, duplicates multi-category
     [3],
   )
   assert.deepEqual(grouped.uncategorized.summary, { titles: 1, chapters: 5, unread: 5 })
+
+  const filtered = groupLibraryByCategory(library.slice(1, 2), categories, { hideEmpty: true })
+  assert.deepEqual(
+    filtered.shelves.map((s) => ({ id: s.id, ids: s.items.map((m) => m.id) })),
+    [{ id: 2, ids: [2] }],
+  )
+  assert.deepEqual(filtered.uncategorized.items, [])
 })
 
 test('reorderTargetPosition uses neighbor server order and respects bounds', () => {

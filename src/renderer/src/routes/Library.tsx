@@ -142,8 +142,11 @@ export function Library(): React.ReactNode {
 
   const countsByCategory = useMemo(() => countTitlesByCategory(items), [items])
   const grouped = useMemo(
-    () => (stacked ? groupLibraryByCategory(shown, categories) : null),
-    [stacked, shown, categories],
+    () =>
+      stacked
+        ? groupLibraryByCategory(shown, categories, { hideEmpty: hasSearchOrFilter })
+        : null,
+    [stacked, shown, categories, hasSearchOrFilter],
   )
   const stats = useMemo(() => summarizeShelf(shown), [shown])
   const headerCounts = [
