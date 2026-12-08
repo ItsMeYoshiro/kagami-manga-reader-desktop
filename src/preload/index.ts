@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ServerStatus, type UpdateInfo } from '../shared/types'
+import { IPC, type ServerStatus, type TrackerOAuthResult, type UpdateInfo } from '../shared/types'
 
 /**
  * The only bridge between the renderer and Electron.
@@ -31,6 +31,11 @@ const api = {
       ipcRenderer.on(IPC.windowFullScreenChanged, listener)
       return () => ipcRenderer.off(IPC.windowFullScreenChanged, listener)
     },
+  },
+  trackers: {
+    startOAuth: (trackerId: number): Promise<TrackerOAuthResult> =>
+      ipcRenderer.invoke(IPC.trackerOAuthStart, trackerId),
+    cancelOAuth: (): Promise<void> => ipcRenderer.invoke(IPC.trackerOAuthCancel),
   },
 }
 

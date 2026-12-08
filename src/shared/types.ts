@@ -42,6 +42,15 @@ export interface UpdateInfo {
   available: boolean
 }
 
+/** Outcome of a desktop loopback OAuth sign-in attempt for a tracker. */
+export type TrackerOAuthResult =
+  | { ok: true; callbackUrl: string }
+  | {
+      ok: false
+      reason: 'not_oauth' | 'cancelled' | 'timeout' | 'unsupported' | 'failed'
+      detail?: string
+    }
+
 export const IPC = {
   serverGetStatus: 'server:getStatus',
   serverRestart: 'server:restart',
@@ -50,4 +59,6 @@ export const IPC = {
   windowIsFullScreen: 'window:isFullScreen',
   windowSetFullScreen: 'window:setFullScreen',
   windowFullScreenChanged: 'window:fullScreenChanged',
+  trackerOAuthStart: 'tracker:oauthStart',
+  trackerOAuthCancel: 'tracker:oauthCancel',
 } as const
