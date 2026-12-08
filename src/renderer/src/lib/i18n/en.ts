@@ -132,6 +132,7 @@ export const en: Dictionary = {
 
   // --- manga detail --------------------------------------------------------
   'manga.back': 'Back',
+  'manga.openCover': 'View full cover',
   'manga.loading': 'Loading…',
   'manga.notFound': 'Title not found.',
   'manga.unknownAuthor': 'Unknown author',

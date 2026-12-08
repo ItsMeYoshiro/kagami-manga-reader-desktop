@@ -110,6 +110,7 @@ export const ar: Dictionary = {
   'catalog.empty.popular': 'لم يُرجع المصدر أي محتوى. ربما الموقع متوقف.',
   'catalog.loadingMore': 'تحميل المزيد…',
   'catalog.end': 'نهاية النتائج.',
+  'manga.openCover': 'عرض الغلاف بالحجم الكامل',
   'manga.back': 'رجوع',
   'manga.loading': 'جارٍ التحميل…',
   'manga.notFound': 'لم يُعثر على العنوان.',

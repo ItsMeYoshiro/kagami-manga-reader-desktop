@@ -132,6 +132,7 @@ export const ptBR = {
 
   // --- manga detail ----------------------------------------------------
   'manga.back': 'Voltar',
+  'manga.openCover': 'Ampliar capa',
   'manga.loading': 'Carregando…',
   'manga.notFound': 'Mangá não encontrado.',
   'manga.unknownAuthor': 'Autor desconhecido',
