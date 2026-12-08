@@ -92,6 +92,7 @@ export function TrackersDialog({
 
   const invalidate = (): void => {
     void qc.invalidateQueries({ queryKey: ['trackers'] })
+    void qc.invalidateQueries({ queryKey: ['trackRecords'] })
   }
 
   const oauthLogin = useMutation({
