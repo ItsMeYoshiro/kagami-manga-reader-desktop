@@ -8,11 +8,13 @@ import {
   type CategoryNameIssue,
 } from '@/lib/library/shelves'
 import {
+  CREATE_CATEGORY_MUTATION,
   UPDATE_CATEGORY_MUTATION,
   UPDATE_CATEGORY_ORDER_MUTATION,
 } from '@/lib/gql/operations/categories'
 import type {
   CategoriesQuery,
+  CreateCategoryMutation,
   UpdateCategoryMutation,
   UpdateCategoryOrderMutation,
 } from '@/lib/gql/generated/graphql'
@@ -40,6 +42,7 @@ export function CategoryManagerDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
+  const [newName, setNewName] = useState('')
   const [nameIssue, setNameIssue] = useState<CategoryNameIssue | null>(null)
 
   useEffect(() => {
@@ -61,6 +64,16 @@ export function CategoryManagerDialog({
     void qc.invalidateQueries({ queryKey: ['manga'] })
   }
 
+  const create = useMutation({
+    mutationFn: (name: string) =>
+      request<CreateCategoryMutation>(CREATE_CATEGORY_MUTATION, { name }),
+    onSuccess: () => {
+      setNewName('')
+      setNameIssue(null)
+      refresh()
+    },
+  })
+
   const rename = useMutation({
     mutationFn: ({ id, name }: { id: number; name: string }) =>
       request<UpdateCategoryMutation>(UPDATE_CATEGORY_MUTATION, { id, name }),
@@ -76,9 +89,10 @@ export function CategoryManagerDialog({
     onSuccess: refresh,
   })
 
-  const busy = rename.isPending || reorder.isPending
+  const busy = create.isPending || rename.isPending || reorder.isPending
 
   const startEdit = (id: number, currentName: string): void => {
+    create.reset()
     rename.reset()
     setEditingId(id)
     setDraft(currentName)
@@ -89,13 +103,27 @@ export function CategoryManagerDialog({
     qc.getQueryData<CategoriesQuery>(['categories'])?.categories.nodes.find((c) => c.default)
       ?.name ?? 'Default'
 
+  const reserved = builtInName === 'Default' ? ['Default'] : ['Default', builtInName]
+
+  const submitCreate = (): void => {
+    const trimmed = newName.trim()
+    if (!trimmed) return
+    const issue = validateCategoryName(categories, trimmed, undefined, reserved)
+    if (issue) {
+      setEditingId(null)
+      setNameIssue(issue)
+      return
+    }
+    setNameIssue(null)
+    create.mutate(trimmed)
+  }
+
   const submitRename = (id: number, currentName: string): void => {
     const trimmed = draft.trim()
     if (!trimmed || trimmed === currentName) {
       resetEdit()
       return
     }
-    const reserved = builtInName === 'Default' ? ['Default'] : ['Default', builtInName]
     const issue = validateCategoryName(categories, trimmed, id, reserved)
     if (issue) {
       setNameIssue(issue)
@@ -112,13 +140,15 @@ export function CategoryManagerDialog({
     reorder.mutate({ id: cat.id, position })
   }
 
-  const serverError = rename.error ?? reorder.error
+  const serverError = create.error ?? rename.error ?? reorder.error
 
   return (
     <dialog
       ref={dialog}
       onClose={() => {
         resetEdit()
+        setNewName('')
+        create.reset()
         onClose()
       }}
       onClick={(e) => {
@@ -131,6 +161,33 @@ export function CategoryManagerDialog({
           <h2 className="font-display text-lg">{t('categories.manageTitle')}</h2>
           <p className="mt-1 text-xs leading-relaxed text-txt3">{t('categories.manageHint')}</p>
         </div>
+
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            submitCreate()
+          }}
+        >
+          <SearchField
+            aria-label={t('categories.newName')}
+            placeholder={t('categories.newName')}
+            maxLength={50}
+            value={newName}
+            disabled={busy}
+            onChange={(e) => {
+              setNewName(e.target.value)
+              setNameIssue(null)
+              if (create.error) create.reset()
+            }}
+            className={`min-w-0 flex-1 py-1.5 text-xs ${
+              nameIssue && editingId === null ? 'ring-danger/70 focus:ring-danger/70' : ''
+            }`}
+          />
+          <Button type="submit" tone="primary" small disabled={busy || !newName.trim()}>
+            {t('categories.new')}
+          </Button>
+        </form>
 
         <ul className="max-h-[55vh] space-y-1.5 overflow-y-auto">
           {categories.map((c, index) => {
