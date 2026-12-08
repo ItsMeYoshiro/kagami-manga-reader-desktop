@@ -65,7 +65,11 @@ export function stripLeadingArticle(clean: string): string {
 function tokenize(clean: string): string[] {
   const raw = clean.split(' ').filter(Boolean)
   if (raw.length <= 2) return raw
-  const significant = raw.filter((tok) => tok.length > 1 && !STOP_WORDS.has(tok))
+  // Keep single-digit tokens so numbered sequels ("Kaiju No. 8" vs "Kaiju No. 9")
+  // still reach `hasConflictingNumbers`.
+  const significant = raw.filter(
+    (tok) => (tok.length > 1 || DIGIT_RE.test(tok)) && !STOP_WORDS.has(tok),
+  )
   return significant.length > 0 ? significant : raw
 }
 
