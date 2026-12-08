@@ -3,6 +3,7 @@ import { setPreferences, usePreferences } from '@/lib/preferences'
 import { SettingsIcon } from '@/components/ui/Icons'
 import { RailMenu } from '@/components/RailMenu'
 import { BackupDialog } from '@/components/BackupDialog'
+import { TrackersDialog } from '@/components/TrackersDialog'
 import { useT } from '@/lib/i18n'
 
 /**
@@ -18,6 +19,7 @@ export function SettingsMenu(): React.ReactNode {
   const prefs = usePreferences()
   // Outside the flyout, which unmounts as soon as the menu closes.
   const [backupOpen, setBackupOpen] = useState(false)
+  const [trackersOpen, setTrackersOpen] = useState(false)
 
   return (
     <>
@@ -54,6 +56,17 @@ export function SettingsMenu(): React.ReactNode {
           role="menuitem"
           onClick={() => {
             close()
+            setTrackersOpen(true)
+          }}
+          className="flex w-full flex-col items-start rounded-card px-3 py-2.5 text-start transition hover:bg-raised2"
+        >
+          <span className="text-[13px] text-txt">{t('trackers.menu')}</span>
+          <span className="mt-0.5 text-[11px] leading-relaxed text-txt3">{t('trackers.menuHint')}</span>
+        </button>
+        <button
+          role="menuitem"
+          onClick={() => {
+            close()
             setBackupOpen(true)
           }}
           className="flex w-full flex-col items-start rounded-card px-3 py-2.5 text-start transition hover:bg-raised2"
@@ -65,6 +78,7 @@ export function SettingsMenu(): React.ReactNode {
       )}
     </RailMenu>
     <BackupDialog open={backupOpen} onClose={() => setBackupOpen(false)} />
+    <TrackersDialog open={trackersOpen} onClose={() => setTrackersOpen(false)} />
     </>
   )
 }
