@@ -33,6 +33,7 @@ test('scoreTitleMatch catches subtitle variations while rejecting short-substrin
 
   // Sequels / spin-offs with conflicting numbers must not rank as strong (or match).
   assert.equal(m.scoreTitleMatch('20th Century Boys', '21st Century Boys').tier, 'none')
+  assert.equal(m.scoreTitleMatch('Kaiju No. 8', 'Kaiju No. 9').tier, 'none')
 
   // Short-substring false positives must be rejected.
   assert.equal(m.scoreTitleMatch('The Return of The Disaster-Class Hero', 'Hero').tier, 'none')
