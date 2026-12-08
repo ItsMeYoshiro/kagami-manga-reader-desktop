@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
+import { syncTrackProgress } from '@/lib/trackers/sync'
 import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
 import { useFullScreen } from '@/lib/reader/useFullScreen'
@@ -103,6 +104,7 @@ export function Reader(): React.ReactNode {
       await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
       void qc.invalidateQueries({ queryKey: ['manga', manga] })
       void qc.invalidateQueries({ queryKey: ['library'] })
+      syncTrackProgress(manga, qc)
     },
     [qc, manga],
   )

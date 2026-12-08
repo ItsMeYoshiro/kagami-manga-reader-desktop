@@ -415,6 +415,8 @@ export const en: Dictionary = {
   'status.UNKNOWN': 'Unknown',
 
   // --- trackers --------------------------------------------------------------
+  'settings.autoSyncTrackers': 'Auto-sync trackers',
+  'settings.autoSyncTrackersHint': 'Pushes completed chapters to bound trackers automatically when you finish reading.',
   'trackers.menu': 'Trackers…',
   'trackers.menuHint': 'Connect accounts like AniList, MyAnimeList, and Kitsu to sync your reading progress.',
   'trackers.title': 'Trackers',

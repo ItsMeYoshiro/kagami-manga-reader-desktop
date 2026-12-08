@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
+import { syncTrackProgress } from '@/lib/trackers/sync'
 import type { SaveProgressMutation } from '@/lib/gql/generated/graphql'
 
 /** How long to wait before writing, so we do not save on every page turn. */
@@ -39,14 +40,19 @@ export function useReadingProgress(
 
   const save = useMutation({
     mutationFn: (vars: Progress) => request<SaveProgressMutation>(SAVE_PROGRESS_MUTATION, vars),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
       void qc.invalidateQueries({ queryKey: ['library'] })
+      if (vars.isRead) syncTrackProgress(mangaId, qc)
     },
   })
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<Progress | null>(null)
+  const mangaRef = useRef(mangaId)
+  mangaRef.current = mangaId
+  const qcRef = useRef(qc)
+  qcRef.current = qc
   const { mutate: persist } = save
 
   useEffect(() => {
@@ -74,9 +80,13 @@ export function useReadingProgress(
       if (timer.current) clearTimeout(timer.current)
       const p = pending.current
       if (p) {
-        void request(SAVE_PROGRESS_MUTATION, p).catch(() => {
-          /* leaving the reader: there is no UI left to report a write failure */
-        })
+        void request(SAVE_PROGRESS_MUTATION, p)
+          .then(() => {
+            if (p.isRead) syncTrackProgress(mangaRef.current, qcRef.current)
+          })
+          .catch(() => {
+            /* leaving the reader: there is no UI left to report a write failure */
+          })
       }
     }
   }, [])
