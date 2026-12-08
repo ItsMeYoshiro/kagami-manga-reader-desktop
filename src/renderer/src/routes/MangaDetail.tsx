@@ -230,7 +230,9 @@ export function MangaDetail(): React.ReactNode {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1120px]">
+      {/* Positioned so it paints above the backdrop, which is 360px tall and
+          runs past a short header (a title with no description or genres). */}
+      <div className="relative mx-auto max-w-[1120px]">
         <ChapterList
           mangaId={mangaId}
           chapters={chapters}
