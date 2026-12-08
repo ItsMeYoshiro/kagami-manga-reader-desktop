@@ -186,7 +186,7 @@ export const ptBR = {
   'chapters.filter.unread': 'Não lidos',
   'chapters.filter.state.include': 'Apenas',
   'chapters.filter.state.exclude': 'Ocultar',
-  'chapters.filter.hint': 'Clique uma vez para incluir, duas para excluir e três para limpar.',
+  'chapters.filter.hint': 'Clique uma vez para incluir, duas para ocultar e mais uma para limpar.',
   'chapters.filter.empty': 'Nenhum capítulo corresponde aos filtros ativos.',
   'chapters.filter.clear': 'Limpar filtros',
   'chapters.sort.source': 'Por fonte',
