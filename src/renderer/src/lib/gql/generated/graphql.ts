@@ -3891,3 +3891,39 @@ export type PopularSourceMutationVariables = Exact<{
 
 
 export type PopularSourceMutation = { fetchSourceManga: { hasNextPage: boolean, mangas: Array<{ id: number, title: string, thumbnailUrl: string | null, inLibrary: boolean, status: MangaStatus }> } | null };
+
+export type TrackersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type TrackersQuery = { trackers: { nodes: Array<{ id: number, name: string, icon: string, isLoggedIn: boolean, isTokenExpired: boolean }> } };
+
+export type TrackerAuthUrlQueryVariables = Exact<{
+  id: Scalars['Int']['input'];
+}>;
+
+
+export type TrackerAuthUrlQuery = { tracker: { id: number, authUrl: string | null } };
+
+export type LoginTrackerOAuthMutationVariables = Exact<{
+  trackerId: Scalars['Int']['input'];
+  callbackUrl: Scalars['String']['input'];
+}>;
+
+
+export type LoginTrackerOAuthMutation = { loginTrackerOAuth: { tracker: { id: number, isLoggedIn: boolean, isTokenExpired: boolean } } };
+
+export type LoginTrackerCredentialsMutationVariables = Exact<{
+  trackerId: Scalars['Int']['input'];
+  username: Scalars['String']['input'];
+  password: Scalars['String']['input'];
+}>;
+
+
+export type LoginTrackerCredentialsMutation = { loginTrackerCredentials: { tracker: { id: number, isLoggedIn: boolean, isTokenExpired: boolean } } };
+
+export type LogoutTrackerMutationVariables = Exact<{
+  trackerId: Scalars['Int']['input'];
+}>;
+
+
+export type LogoutTrackerMutation = { logoutTracker: { tracker: { id: number, isLoggedIn: boolean, isTokenExpired: boolean } } };

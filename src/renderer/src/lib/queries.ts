@@ -3,7 +3,13 @@ import { request } from '@/lib/gql/client'
 import { LIBRARY_QUERY } from '@/lib/gql/operations/library'
 import { SOURCES_QUERY } from '@/lib/gql/operations/sources'
 import { CATEGORIES_QUERY } from '@/lib/gql/operations/categories'
-import type { CategoriesQuery, LibraryQuery, SourcesQuery } from '@/lib/gql/generated/graphql'
+import { TRACKERS_QUERY } from '@/lib/gql/operations/trackers'
+import type {
+  CategoriesQuery,
+  LibraryQuery,
+  SourcesQuery,
+  TrackersQuery,
+} from '@/lib/gql/generated/graphql'
 
 /**
  * The queries more than one screen reads.
@@ -52,5 +58,14 @@ export function useSources(): UseQueryResult<SourcesQuery> {
   return useQuery({
     queryKey: ['sources'],
     queryFn: () => request<SourcesQuery>(SOURCES_QUERY),
+  })
+}
+
+/** Every tracker the connected Suwayomi server provides. */
+export function useTrackers(): UseQueryResult<TrackersQuery['trackers']['nodes']> {
+  return useQuery({
+    queryKey: ['trackers'],
+    queryFn: () => request<TrackersQuery>(TRACKERS_QUERY),
+    select: (data) => data.trackers.nodes,
   })
 }
