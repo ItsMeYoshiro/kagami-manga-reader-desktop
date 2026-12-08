@@ -1,4 +1,4 @@
-import type { ServerStatus, UpdateInfo } from '@shared/types'
+import type { ServerStatus, TrackerOAuthResult, UpdateInfo } from '@shared/types'
 
 /**
  * The platform boundary.
@@ -16,6 +16,9 @@ export interface Platform {
   isFullScreen(): Promise<boolean>
   setFullScreen(enabled: boolean): Promise<void>
   onFullScreenChanged(cb: (fullScreen: boolean) => void): () => void
+  /** Runs a localhost OAuth callback flow for a tracker ID when on desktop. */
+  startTrackerOAuth(trackerId: number): Promise<TrackerOAuthResult>
+  cancelTrackerOAuth(): Promise<void>
   /** true inside Electron; false in a plain browser. */
   readonly isDesktop: boolean
 }
@@ -28,6 +31,8 @@ const electron: Platform = {
   isFullScreen: () => window.kagami.window.isFullScreen(),
   setFullScreen: (enabled) => window.kagami.window.setFullScreen(enabled),
   onFullScreenChanged: (cb) => window.kagami.window.onFullScreenChanged(cb),
+  startTrackerOAuth: (trackerId) => window.kagami.trackers.startOAuth(trackerId),
+  cancelTrackerOAuth: () => window.kagami.trackers.cancelOAuth(),
   isDesktop: true,
 }
 
@@ -53,6 +58,8 @@ const browser: Platform = {
     document.addEventListener('fullscreenchange', listener)
     return () => document.removeEventListener('fullscreenchange', listener)
   },
+  startTrackerOAuth: async () => ({ ok: false, reason: 'unsupported' }),
+  cancelTrackerOAuth: async () => {},
   isDesktop: false,
 }
 
