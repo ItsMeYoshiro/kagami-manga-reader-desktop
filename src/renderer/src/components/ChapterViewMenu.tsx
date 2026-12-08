@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react'
 import {
   activeChapterFilterCount,
   type ChapterFilterKey,
+  type ChapterFilterState,
   type ChapterSortField,
   type ChapterTitleMode,
   type TriFilterState,
 } from '@/lib/chapters/controls'
 import {
-  cycleChapterFilter,
-  resetChapterFilters,
   selectChapterSort,
   setChapterDisplay,
   useChapterView,
@@ -55,9 +54,17 @@ function triGlyph(state: TriFilterState): string {
  * Keeps all three controls behind one compact trigger in the chapter header so
  * the list stays uncluttered even alongside bulk download controls.
  */
-export function ChapterViewMenu(): React.ReactNode {
+export function ChapterViewMenu({
+  filters,
+  onToggleFilter,
+  onResetFilters,
+}: {
+  filters: ChapterFilterState
+  onToggleFilter: (key: ChapterFilterKey) => void
+  onResetFilters: () => void
+}): React.ReactNode {
   const t = useT()
-  const { filters, sort, display } = useChapterView()
+  const { sort, display } = useChapterView()
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -120,7 +127,7 @@ export function ChapterViewMenu(): React.ReactNode {
                 {activeFilters > 0 ? (
                   <button
                     type="button"
-                    onClick={resetChapterFilters}
+                    onClick={onResetFilters}
                     className="text-[11px] font-medium text-accent hover:underline"
                   >
                     {t('chapters.controls.clearFilters')}
@@ -133,7 +140,7 @@ export function ChapterViewMenu(): React.ReactNode {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => cycleChapterFilter(key)}
+                    onClick={() => onToggleFilter(key)}
                     className="flex w-full items-center gap-2.5 rounded-card px-2.5 py-2 text-start transition hover:bg-raised2"
                   >
                     <span

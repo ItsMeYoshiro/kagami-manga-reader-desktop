@@ -24,8 +24,13 @@ export interface ChapterDisplaySettings {
   titleMode: ChapterTitleMode
 }
 
+/**
+ * Persisted global chapter-list preferences (sort and display only).
+ *
+ * Chapter filters are deliberately excluded so an active filter on one title
+ * never carries across to another title or survives a restart.
+ */
 export interface ChapterViewState {
-  filters: ChapterFilterState
   sort: ChapterSortState
   display: ChapterDisplaySettings
 }
@@ -55,7 +60,6 @@ export const DEFAULT_CHAPTER_DISPLAY: ChapterDisplaySettings = {
 }
 
 export const DEFAULT_CHAPTER_VIEW: ChapterViewState = {
-  filters: DEFAULT_CHAPTER_FILTERS,
   sort: DEFAULT_CHAPTER_SORT,
   display: DEFAULT_CHAPTER_DISPLAY,
 }
@@ -67,7 +71,6 @@ const DEFAULT_SORT_DIRECTION: Record<ChapterSortField, SortDirection> = {
   name: 'asc',
 }
 
-const VALID_TRI: ReadonlySet<string> = new Set(['off', 'include', 'exclude'])
 const VALID_SORT_FIELDS: ReadonlySet<string> = new Set([
   'source',
   'chapterNumber',
@@ -209,21 +212,6 @@ export function sanitizeChapterViewState(raw: unknown): ChapterViewState {
   if (!raw || typeof raw !== 'object') return DEFAULT_CHAPTER_VIEW
   const obj = raw as Record<string, unknown>
 
-  const rawFilters =
-    obj.filters && typeof obj.filters === 'object'
-      ? (obj.filters as Record<string, unknown>)
-      : {}
-  const filters: ChapterFilterState = {
-    downloaded:
-      typeof rawFilters.downloaded === 'string' && VALID_TRI.has(rawFilters.downloaded)
-        ? (rawFilters.downloaded as TriFilterState)
-        : DEFAULT_CHAPTER_FILTERS.downloaded,
-    unread:
-      typeof rawFilters.unread === 'string' && VALID_TRI.has(rawFilters.unread)
-        ? (rawFilters.unread as TriFilterState)
-        : DEFAULT_CHAPTER_FILTERS.unread,
-  }
-
   const rawSort =
     obj.sort && typeof obj.sort === 'object' ? (obj.sort as Record<string, unknown>) : {}
   const field: ChapterSortField =
@@ -245,7 +233,6 @@ export function sanitizeChapterViewState(raw: unknown): ChapterViewState {
       : DEFAULT_CHAPTER_DISPLAY.titleMode
 
   return {
-    filters,
     sort: { field, direction },
     display: { titleMode },
   }

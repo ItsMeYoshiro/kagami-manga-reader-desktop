@@ -106,20 +106,18 @@ test('chapter sort defaults to source order desc and reverses on second click', 
   )
 })
 
-test('sanitizeChapterViewState recovers safely from malformed stored payloads', () => {
+test('sanitizeChapterViewState recovers safely from malformed payloads and drops persisted filters', () => {
   assert.deepEqual(ch.sanitizeChapterViewState(null), ch.DEFAULT_CHAPTER_VIEW)
-  assert.deepEqual(
-    ch.sanitizeChapterViewState({
-      filters: { downloaded: 'include', unread: 'invalid' },
-      sort: { field: 'name', direction: 'bad' },
-      display: { titleMode: 'chapterNumber' },
-    }),
-    {
-      filters: { downloaded: 'include', unread: 'off' },
-      sort: { field: 'name', direction: 'asc' },
-      display: { titleMode: 'chapterNumber' },
-    },
-  )
+  const sanitized = ch.sanitizeChapterViewState({
+    filters: { downloaded: 'include', unread: 'exclude' },
+    sort: { field: 'name', direction: 'bad' },
+    display: { titleMode: 'chapterNumber' },
+  })
+  assert.deepEqual(sanitized, {
+    sort: { field: 'name', direction: 'asc' },
+    display: { titleMode: 'chapterNumber' },
+  })
+  assert.equal('filters' in sanitized, false)
 })
 
 test('scopedChapterDownloadTargets adapts dynamically across all tri-state filter combinations', () => {

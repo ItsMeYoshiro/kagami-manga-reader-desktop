@@ -1,12 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import {
-  DEFAULT_CHAPTER_FILTERS,
   DEFAULT_CHAPTER_VIEW,
-  cycleTriFilter,
   sanitizeChapterViewState,
   toggleChapterSort,
   type ChapterDisplaySettings,
-  type ChapterFilterKey,
   type ChapterSortField,
   type ChapterViewState,
 } from '@/lib/chapters/controls'
@@ -43,17 +40,6 @@ const subscribe = (listener: () => void): (() => void) => {
 
 export function useChapterView(): ChapterViewState {
   return useSyncExternalStore(subscribe, () => current)
-}
-
-export function cycleChapterFilter(key: ChapterFilterKey): void {
-  commit({
-    ...current,
-    filters: { ...current.filters, [key]: cycleTriFilter(current.filters[key]) },
-  })
-}
-
-export function resetChapterFilters(): void {
-  commit({ ...current, filters: DEFAULT_CHAPTER_FILTERS })
 }
 
 export function selectChapterSort(field: ChapterSortField): void {
