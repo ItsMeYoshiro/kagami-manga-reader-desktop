@@ -12,6 +12,7 @@ import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
 import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { chapterToResume } from '@/lib/reader/resumeChapter'
+import { estimateNextChapter } from '@/lib/chapters/eta'
 import {
   MANGA_DETAIL_QUERY,
   FETCH_MANGA_AND_CHAPTERS_MUTATION,
@@ -111,6 +112,7 @@ export function MangaDetail(): React.ReactNode {
   // chapter left halfway wins over older ones that were skipped.
   const resume = chapterToResume(chapters)
   const started = read > 0 || (resume !== undefined && resume.lastPageRead > 0)
+  const nextEta = estimateNextChapter(chapters, manga.status)
 
   const noChapters = hydrate.isError && isNoChaptersError(hydrate.error)
   const hydrateError = hydrate.isError && !noChapters ? errorMessage(hydrate.error) : null
@@ -185,6 +187,17 @@ export function MangaDetail(): React.ReactNode {
                 ) : null}
                 {manga.downloadCount > 0 ? (
                   <Chip>{t('manga.downloaded', { n: manga.downloadCount })}</Chip>
+                ) : null}
+                {nextEta ? (
+                  <Chip>
+                    <span className="tnum">
+                      {nextEta.daysUntil <= 0
+                        ? t('manga.nextChapter.soon')
+                        : nextEta.daysUntil === 1
+                          ? t('manga.nextChapter.tomorrow')
+                          : tp('manga.nextChapter.inDays', nextEta.daysUntil)}
+                    </span>
+                  </Chip>
                 ) : null}
               </div>
 
