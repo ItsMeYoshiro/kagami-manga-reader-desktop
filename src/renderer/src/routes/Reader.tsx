@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
+import { UPDATE_CHAPTER_MUTATION } from '@/lib/gql/operations/manga'
+import type { UpdateChapterMutation } from '@/lib/gql/generated/graphql'
 import { syncTrackProgress } from '@/lib/trackers/sync'
 import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
@@ -31,7 +33,7 @@ import { PagedView } from '@/components/reader/PagedView'
 import { ContinuousView } from '@/components/reader/ContinuousView'
 import { EndlessView, type ReadingPosition } from '@/components/reader/EndlessView'
 import { IconButton } from '@/components/ui'
-import { BackIcon, ExitFullscreenIcon, FullscreenIcon } from '@/components/ui/Icons'
+import { BackIcon, BookmarkIcon, ExitFullscreenIcon, FullscreenIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 
 /** The three header selects share one look. */
@@ -100,6 +102,45 @@ export function Reader(): React.ReactNode {
     )
   }, [])
   const active = endless && position ? position : { id, index, count: pages.length }
+
+  // Optimistic local map keyed by chapter ID so bookmarking feels instant in
+  // both single-chapter and Endless views while Suwayomi persists it.
+  const [bookmarkOverrides, setBookmarkOverrides] = useState<Map<number, boolean>>(() => new Map())
+  useEffect(() => {
+    setBookmarkOverrides(new Map())
+  }, [mangaId])
+
+  const serverBookmarked =
+    active.id === id
+      ? (chapter?.isBookmarked ?? false)
+      : (chapter?.manga.chapters.nodes.find((s) => s.id === active.id)?.isBookmarked ?? false)
+  const activeBookmarked = bookmarkOverrides.get(active.id) ?? serverBookmarked
+
+  const toggleBookmark = useMutation({
+    mutationFn: (vars: { id: number; isBookmarked: boolean }) =>
+      request<UpdateChapterMutation>(UPDATE_CHAPTER_MUTATION, vars),
+    onMutate: (vars) => {
+      setBookmarkOverrides((prev) => new Map(prev).set(vars.id, vars.isBookmarked))
+    },
+    onError: (_err, vars) => {
+      setBookmarkOverrides((prev) => {
+        const next = new Map(prev)
+        next.delete(vars.id)
+        return next
+      })
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['reader-chapter', id] })
+      void qc.invalidateQueries({ queryKey: ['manga', manga] })
+      void qc.invalidateQueries({ queryKey: ['library'] })
+      void qc.invalidateQueries({ queryKey: ['bookmarks'] })
+    },
+  })
+
+  const flipBookmark = useCallback(() => {
+    if (!Number.isFinite(active.id) || toggleBookmark.isPending) return
+    toggleBookmark.mutate({ id: active.id, isBookmarked: !activeBookmarked })
+  }, [active.id, activeBookmarked, toggleBookmark])
 
   useReadingProgress(manga, active.id, active.index, active.count, !endless)
 
@@ -214,6 +255,12 @@ export function Reader(): React.ReactNode {
         return
       }
 
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'b' || e.key === 'B')) {
+        e.preventDefault()
+        flipBookmark()
+        return
+      }
+
       // The endless view has no page cursor to move: turning "pages" there
       // would walk the route's chapter to its end and jump to the next one.
       // Space is left to scroll the view natively.
@@ -245,7 +292,7 @@ export function Reader(): React.ReactNode {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view.mode, nextPage, prevPage, exitReader, setZoom, fullScreen, setFullScreen])
+  }, [view.mode, nextPage, prevPage, exitReader, setZoom, fullScreen, setFullScreen, flipBookmark])
 
   // --- Render --------------------------------------------------------------
 
@@ -292,6 +339,15 @@ export function Reader(): React.ReactNode {
           onClick={toggleFullScreen}
         >
           {fullScreen ? <ExitFullscreenIcon /> : <FullscreenIcon />}
+        </IconButton>
+
+        <IconButton
+          label={activeBookmarked ? t('reader.unbookmark') : t('reader.bookmark')}
+          onClick={flipBookmark}
+          disabled={toggleBookmark.isPending}
+          className={activeBookmarked ? 'text-accent' : ''}
+        >
+          <BookmarkIcon filled={activeBookmarked} />
         </IconButton>
 
         <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={activeName}>

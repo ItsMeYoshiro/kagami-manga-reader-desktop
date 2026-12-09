@@ -27,6 +27,7 @@ export const READER_CHAPTER_QUERY = gql`
       pageCount
       lastPageRead
       isRead
+      isBookmarked
       mangaId
       manga {
         id
@@ -37,6 +38,7 @@ export const READER_CHAPTER_QUERY = gql`
             name
             chapterNumber
             sourceOrder
+            isBookmarked
           }
         }
       }

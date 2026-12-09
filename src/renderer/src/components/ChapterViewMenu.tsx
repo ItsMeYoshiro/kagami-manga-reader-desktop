@@ -18,6 +18,7 @@ import { useT, type Key } from '@/lib/i18n'
 const FILTER_LABELS: Record<ChapterFilterKey, Key> = {
   downloaded: 'chapters.filter.downloaded',
   unread: 'chapters.filter.unread',
+  bookmarked: 'chapters.filter.bookmarked',
 }
 
 const SORT_LABELS: Record<ChapterSortField, Key> = {
@@ -32,7 +33,7 @@ const TITLE_MODE_LABELS: Record<ChapterTitleMode, Key> = {
   chapterNumber: 'chapters.display.chapterNumber',
 }
 
-const FILTER_KEYS: readonly ChapterFilterKey[] = ['downloaded', 'unread']
+const FILTER_KEYS: readonly ChapterFilterKey[] = ['downloaded', 'unread', 'bookmarked']
 const SORT_FIELDS: readonly ChapterSortField[] = ['source', 'chapterNumber', 'uploadDate', 'name']
 const TITLE_MODES: readonly ChapterTitleMode[] = ['source', 'chapterNumber']
 

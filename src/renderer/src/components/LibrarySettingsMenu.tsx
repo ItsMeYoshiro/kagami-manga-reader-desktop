@@ -30,6 +30,7 @@ const FILTER_LABEL: Record<LibraryFilterKey, Key> = {
   started: 'library.filter.started',
   downloaded: 'library.filter.downloaded',
   unread: 'library.filter.unread',
+  bookmarked: 'library.filter.bookmarked',
 }
 
 const SORT_LABEL: Record<SortField, Key> = {
