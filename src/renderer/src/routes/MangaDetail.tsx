@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assetUrl, request } from '@/lib/gql/client'
 import { isNoChaptersError } from '@/lib/errors'
 import { errorMessage, statusLabel } from '@/lib/format'
-import { ChapterList } from '@/components/ChapterList'
+import { countAddedChapters, epochSecondsToMillis, isAbortError } from '@/lib/chapters/update'
+import { ChapterList, type ChapterUpdateOutcome } from '@/components/ChapterList'
 import { MangaCategories } from '@/components/MangaCategories'
 import { MangaTracking } from '@/components/MangaTracking'
 import { SourceMigration } from '@/components/SourceMigration'
@@ -57,32 +58,91 @@ export function MangaDetail(): React.ReactNode {
 
   // A source search only stores the minimum (id, title, cover). Details and
   // chapters exist only after pulling from the remote source — which we do
-  // once, here.
-  const hydrate = useMutation({
-    mutationFn: () =>
-      request<FetchMangaAndChaptersMutation>(FETCH_MANGA_AND_CHAPTERS_MUTATION, {
-        id: mangaId,
-      }),
-    // Refresh even on a partial GraphQL error: Suwayomi often initializes the
-    // title metadata before the extension reports "No chapters found".
-    onSettled: () => qc.invalidateQueries({ queryKey: ['manga', mangaId] }),
-  })
-
-  // Guard against re-firing: without it, a manga the source keeps returning as
-  // uninitialised would loop forever.
+  // automatically once on first visit, and again whenever the user clicks
+  // Update. Both share one AbortController so Stop or navigating away aborts
+  // the in-flight request cleanly.
+  const [fetching, setFetching] = useState(false)
+  const [fetchError, setFetchError] = useState<unknown>(null)
+  const [updateOutcome, setUpdateOutcome] = useState<ChapterUpdateOutcome>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const runSeq = useRef(0)
   const hydrateAttempted = useRef(false)
-  const { reset: resetHydrate } = hydrate
+
+  const runFetch = useCallback(
+    async (mode: 'hydrate' | 'manual', previousIds?: ReadonlySet<number>): Promise<void> => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+      const seq = ++runSeq.current
+      setFetching(true)
+      setFetchError(null)
+      setUpdateOutcome(null)
+
+      let aborted = false
+      try {
+        const res = await request<FetchMangaAndChaptersMutation>(
+          FETCH_MANGA_AND_CHAPTERS_MUTATION,
+          { id: mangaId },
+          controller.signal,
+        )
+        if (runSeq.current !== seq) return
+        if (mode === 'manual' && previousIds) {
+          const added = countAddedChapters(previousIds, res.fetchMangaAndChapters?.chapters ?? [])
+          setUpdateOutcome(added > 0 ? { kind: 'added', count: added } : { kind: 'upToDate' })
+        }
+      } catch (err) {
+        if (runSeq.current !== seq || isAbortError(err)) {
+          aborted = true
+          return
+        }
+        setFetchError(err)
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null
+        if (runSeq.current === seq) setFetching(false)
+        if (!aborted) {
+          // Refresh even on a partial GraphQL error: Suwayomi often initializes
+          // title metadata before the extension reports "No chapters found".
+          void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
+          void qc.invalidateQueries({ queryKey: ['library'] })
+        }
+      }
+    },
+    [mangaId, qc],
+  )
+
+  const stopUpdate = useCallback((): void => {
+    runSeq.current += 1
+    abortRef.current?.abort()
+    abortRef.current = null
+    setFetching(false)
+    setFetchError(null)
+    setUpdateOutcome({ kind: 'stopped' })
+  }, [])
+
+  // Guard against re-firing and abort any in-flight update when switching
+  // titles or leaving the screen.
   useEffect(() => {
     hydrateAttempted.current = false
-    resetHydrate()
-  }, [mangaId, resetHydrate])
+    runSeq.current += 1
+    abortRef.current?.abort()
+    abortRef.current = null
+    setFetching(false)
+    setFetchError(null)
+    setUpdateOutcome(null)
+    return () => {
+      runSeq.current += 1
+      abortRef.current?.abort()
+      abortRef.current = null
+    }
+  }, [mangaId])
+
   useEffect(() => {
     if (!manga || hydrateAttempted.current) return
     if (!manga.initialized || manga.chapters.nodes.length === 0) {
       hydrateAttempted.current = true
-      hydrate.mutate()
+      void runFetch('hydrate')
     }
-  }, [manga, hydrate])
+  }, [manga, runFetch])
 
   const toggleLibrary = useMutation({
     mutationFn: (inLibrary: boolean) =>
@@ -116,8 +176,15 @@ export function MangaDetail(): React.ReactNode {
   const started = read > 0 || (resume !== undefined && resume.lastPageRead > 0)
   const nextEta = estimateNextChapter(chapters, manga.status)
 
-  const noChapters = hydrate.isError && isNoChaptersError(hydrate.error)
-  const hydrateError = hydrate.isError && !noChapters ? errorMessage(hydrate.error) : null
+  const noChapters = fetchError !== null && isNoChaptersError(fetchError)
+  const hydrateError = fetchError !== null && !noChapters ? errorMessage(fetchError) : null
+  const lastFetchedAt = epochSecondsToMillis(manga.chaptersLastFetchedAt)
+  const triggerManualUpdate = (): void => {
+    void runFetch(
+      'manual',
+      new Set(chapters.map((c) => c.id)),
+    )
+  }
 
   return (
     <div className="h-full overflow-y-auto">
@@ -293,10 +360,15 @@ export function MangaDetail(): React.ReactNode {
         <ChapterList
           mangaId={mangaId}
           chapters={chapters}
-          fetching={hydrate.isPending}
+          fetching={fetching}
           error={hydrateError}
           noChapters={noChapters}
-          onRetry={() => hydrate.mutate()}
+          canUpdate={manga.source !== null}
+          lastFetchedAt={lastFetchedAt}
+          updateOutcome={updateOutcome}
+          onUpdate={triggerManualUpdate}
+          onStopUpdate={stopUpdate}
+          onRetry={triggerManualUpdate}
         />
       </div>
 

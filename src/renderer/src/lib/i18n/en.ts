@@ -159,6 +159,10 @@ export const en: Dictionary = {
   'manga.chapters_one': '{n} chapter',
   'manga.chapters_other': '{n} chapters',
   'manga.fetching': 'Fetching from source…',
+  'manga.update.upToDate': 'Up to date',
+  'manga.update.stopped': 'Update stopped',
+  'manga.update.added_one': '+{n} new chapter',
+  'manga.update.added_other': '+{n} new chapters',
 
   // --- chapter list --------------------------------------------------------
   'chapters.empty': 'No chapters found.',

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
-import { chapterLabel, errorMessage, formatDate } from '@/lib/format'
+import { chapterLabel, errorMessage, formatDate, formatDateTime } from '@/lib/format'
 import { useDownloads } from '@/lib/downloads/DownloadsProvider'
 import {
   partitionSelection,
@@ -39,12 +39,23 @@ import type { MangaDetailQuery, UpdateChapterMutation } from '@/lib/gql/generate
 
 type Chapter = NonNullable<MangaDetailQuery['manga']>['chapters']['nodes'][number]
 
+export type ChapterUpdateOutcome =
+  | null
+  | { kind: 'upToDate' }
+  | { kind: 'stopped' }
+  | { kind: 'added'; count: number }
+
 export function ChapterList({
   mangaId,
   chapters,
   fetching = false,
   error = null,
   noChapters = false,
+  canUpdate = true,
+  lastFetchedAt = null,
+  updateOutcome = null,
+  onUpdate,
+  onStopUpdate,
   onRetry,
 }: {
   mangaId: number
@@ -52,6 +63,11 @@ export function ChapterList({
   fetching?: boolean
   error?: string | null
   noChapters?: boolean
+  canUpdate?: boolean
+  lastFetchedAt?: string | null
+  updateOutcome?: ChapterUpdateOutcome
+  onUpdate?: () => void
+  onStopUpdate?: () => void
   onRetry?: () => void
 }): React.ReactNode {
   const qc = useQueryClient()
@@ -293,7 +309,43 @@ export function ChapterList({
               </span>
             ) : null}
           </h2>
-          {fetching ? <span className="text-xs text-txt3">{t('manga.fetching')}</span> : null}
+          {onUpdate ? (
+            fetching ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 text-xs text-txt3">
+                  <RefreshIcon className="h-3.5 w-3.5 animate-spin" />
+                  {t('manga.fetching')}
+                </span>
+                {onStopUpdate ? (
+                  <Button tone="danger" small onClick={onStopUpdate}>
+                    {t('library.stop')}
+                  </Button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Button tone="ghost" small onClick={onUpdate} disabled={!canUpdate}>
+                  <RefreshIcon className="h-3.5 w-3.5" />
+                  {t('library.update')}
+                </Button>
+                {updateOutcome?.kind === 'added' ? (
+                  <span className="tnum rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
+                    {tp('manga.update.added', updateOutcome.count)}
+                  </span>
+                ) : updateOutcome?.kind === 'upToDate' ? (
+                  <span className="text-xs text-txt3">{t('manga.update.upToDate')}</span>
+                ) : updateOutcome?.kind === 'stopped' ? (
+                  <span className="text-xs text-txt3">{t('manga.update.stopped')}</span>
+                ) : lastFetchedAt ? (
+                  <span className="tnum text-xs text-txt3">
+                    {t('library.updatedAt', { date: formatDateTime(lastFetchedAt) })}
+                  </span>
+                ) : null}
+              </>
+            )
+          ) : fetching ? (
+            <span className="text-xs text-txt3">{t('manga.fetching')}</span>
+          ) : null}
 
           <div className="flex-1" />
 
