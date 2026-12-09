@@ -115,6 +115,7 @@ export function LibrarySettingsMenu({
   stacked,
   onStackedChange,
   onManageCategories,
+  onOpenBookmarks,
 }: {
   filters: LibraryFilters
   sort: LibrarySort
@@ -123,6 +124,7 @@ export function LibrarySettingsMenu({
   stacked: boolean
   onStackedChange: (stacked: boolean) => void
   onManageCategories: () => void
+  onOpenBookmarks?: () => void
 }): React.ReactNode {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -372,21 +374,38 @@ export function LibrarySettingsMenu({
               </div>
             ) : null}
 
-            {hasCategories ? (
-              <div className="mt-3 border-t border-line pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false)
-                    onManageCategories()
-                  }}
-                  className="flex w-full items-center justify-between rounded-card px-2.5 py-2 text-start text-xs font-medium text-txt2 transition hover:bg-raised2 hover:text-txt"
-                >
-                  <span>{t('categories.manage')}</span>
-                  <span aria-hidden="true" className="text-txt3">
-                    …
-                  </span>
-                </button>
+            {hasCategories || onOpenBookmarks ? (
+              <div className="mt-3 space-y-1 border-t border-line pt-2.5">
+                {onOpenBookmarks ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false)
+                      onOpenBookmarks()
+                    }}
+                    className="flex w-full items-center justify-between rounded-card px-2.5 py-2 text-start text-xs font-medium text-txt2 transition hover:bg-raised2 hover:text-txt"
+                  >
+                    <span>{t('bookmarks.title')}</span>
+                    <span aria-hidden="true" className="text-txt3">
+                      …
+                    </span>
+                  </button>
+                ) : null}
+                {hasCategories ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false)
+                      onManageCategories()
+                    }}
+                    className="flex w-full items-center justify-between rounded-card px-2.5 py-2 text-start text-xs font-medium text-txt2 transition hover:bg-raised2 hover:text-txt"
+                  >
+                    <span>{t('categories.manage')}</span>
+                    <span aria-hidden="true" className="text-txt3">
+                      …
+                    </span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>

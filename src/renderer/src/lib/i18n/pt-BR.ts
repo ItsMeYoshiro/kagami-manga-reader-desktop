@@ -214,6 +214,14 @@ export const ptBR = {
   'chapters.markUnread': 'Marcar como não lido',
   'chapters.bookmark': 'Adicionar marcador',
   'chapters.unbookmark': 'Remover marcador',
+  'bookmarks.title': 'Marcadores',
+  'bookmarks.loading': 'Carregando marcadores…',
+  'bookmarks.search': 'Buscar marcadores…',
+  'bookmarks.empty.title': 'Nenhum capítulo marcado',
+  'bookmarks.empty.body': 'Use o ícone de marcador (ou a tecla B) no leitor ou na lista de capítulos para salvar pontos importantes.',
+  'bookmarks.clearManga': 'Limpar deste mangá',
+  'bookmarks.clearAll': 'Limpar tudo',
+  'bookmarks.confirmClearAll': 'Remover todos os marcadores?',
 
   // --- downloads -----------------------------------------------------------
   'downloads.title': 'Downloads',

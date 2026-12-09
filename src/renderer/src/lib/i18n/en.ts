@@ -214,6 +214,14 @@ export const en: Dictionary = {
   'chapters.markUnread': 'Mark as unread',
   'chapters.bookmark': 'Bookmark chapter',
   'chapters.unbookmark': 'Remove bookmark',
+  'bookmarks.title': 'Bookmarks',
+  'bookmarks.loading': 'Loading bookmarks…',
+  'bookmarks.search': 'Search bookmarks…',
+  'bookmarks.empty.title': 'No bookmarked chapters',
+  'bookmarks.empty.body': 'Use the bookmark icon (or press B) in the reader or chapter list to save chapters for later.',
+  'bookmarks.clearManga': 'Clear title',
+  'bookmarks.clearAll': 'Clear all',
+  'bookmarks.confirmClearAll': 'Remove all bookmarks?',
 
   // --- downloads -----------------------------------------------------------
   'downloads.title': 'Downloads',
