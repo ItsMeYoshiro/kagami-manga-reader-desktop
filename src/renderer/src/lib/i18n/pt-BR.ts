@@ -67,6 +67,7 @@ export const ptBR = {
   'library.filter.started': 'Iniciado',
   'library.filter.downloaded': 'Baixado',
   'library.filter.unread': 'Não lido',
+  'library.filter.bookmarked': 'Com marcador',
   'library.filter.include': 'incluir',
   'library.filter.exclude': 'ocultar',
   'library.filter.clearAll': 'Limpar filtros',
@@ -197,6 +198,7 @@ export const ptBR = {
   'chapters.controls.clearFilters': 'Limpar',
   'chapters.filter.downloaded': 'Baixados',
   'chapters.filter.unread': 'Não lidos',
+  'chapters.filter.bookmarked': 'Com marcador',
   'chapters.filter.state.include': 'Apenas',
   'chapters.filter.state.exclude': 'Ocultar',
   'chapters.filter.hint': 'Clique uma vez para incluir, duas para ocultar e mais uma para limpar.',
@@ -210,6 +212,8 @@ export const ptBR = {
   'chapters.display.chapterNumber': 'Número do cap.',
   'chapters.markRead': 'Marcar como lido',
   'chapters.markUnread': 'Marcar como não lido',
+  'chapters.bookmark': 'Adicionar marcador',
+  'chapters.unbookmark': 'Remover marcador',
 
   // --- downloads -----------------------------------------------------------
   'downloads.title': 'Downloads',
@@ -311,6 +315,8 @@ export const ptBR = {
   'reader.exit': 'Sair do leitor',
   'reader.enterFullscreen': 'Tela cheia',
   'reader.exitFullscreen': 'Sair da tela cheia (Esc)',
+  'reader.bookmark': 'Adicionar marcador (B)',
+  'reader.unbookmark': 'Remover marcador (B)',
   'reader.loading': 'Carregando…',
   'reader.noPages': 'Sem páginas.',
   'reader.page': 'Página {n}',

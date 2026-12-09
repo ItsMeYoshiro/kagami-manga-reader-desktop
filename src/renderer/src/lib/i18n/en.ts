@@ -67,6 +67,7 @@ export const en: Dictionary = {
   'library.filter.started': 'Started',
   'library.filter.downloaded': 'Downloaded',
   'library.filter.unread': 'Unread',
+  'library.filter.bookmarked': 'Bookmarked',
   'library.filter.include': 'include',
   'library.filter.exclude': 'exclude',
   'library.filter.clearAll': 'Clear filters',
@@ -197,6 +198,7 @@ export const en: Dictionary = {
   'chapters.controls.clearFilters': 'Clear',
   'chapters.filter.downloaded': 'Downloaded',
   'chapters.filter.unread': 'Unread',
+  'chapters.filter.bookmarked': 'Bookmarked',
   'chapters.filter.state.include': 'Only',
   'chapters.filter.state.exclude': 'Hide',
   'chapters.filter.hint': 'Click once to include, twice to exclude, three times to clear.',
@@ -210,6 +212,8 @@ export const en: Dictionary = {
   'chapters.display.chapterNumber': 'Chapter number',
   'chapters.markRead': 'Mark as read',
   'chapters.markUnread': 'Mark as unread',
+  'chapters.bookmark': 'Bookmark chapter',
+  'chapters.unbookmark': 'Remove bookmark',
 
   // --- downloads -----------------------------------------------------------
   'downloads.title': 'Downloads',
@@ -311,6 +315,8 @@ export const en: Dictionary = {
   'reader.exit': 'Leave reader',
   'reader.enterFullscreen': 'Full screen',
   'reader.exitFullscreen': 'Exit full screen (Esc)',
+  'reader.bookmark': 'Bookmark chapter (B)',
+  'reader.unbookmark': 'Remove bookmark (B)',
   'reader.loading': 'Loading…',
   'reader.noPages': 'No pages.',
   'reader.page': 'Page {n}',
