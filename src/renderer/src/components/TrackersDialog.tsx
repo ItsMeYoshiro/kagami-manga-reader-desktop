@@ -429,6 +429,17 @@ export function TrackersDialog({
                             className={INPUT}
                           />
                           <div className="flex items-center justify-end gap-2">
+                            {!waitingBrowser && !flow.authUrl ? (
+                              <Button
+                                small
+                                tone="ghost"
+                                onClick={() => void startSignIn(tracker.id, tracker.isLoggedIn)}
+                                disabled={busy || starting}
+                                className="me-auto"
+                              >
+                                {t('gate.retry')}
+                              </Button>
+                            ) : null}
                             <Button small onClick={clearFlow} disabled={oauthLogin.isPending}>
                               {t('trackers.cancel')}
                             </Button>
