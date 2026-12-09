@@ -160,7 +160,6 @@ export const ptBR = {
   'manga.chapters_other': '{n} capítulos',
   'manga.fetching': 'Buscando na fonte…',
   'manga.update.upToDate': 'Tudo em dia',
-  'manga.update.stopped': 'Atualização interrompida',
   'manga.update.added_one': '+{n} novo capítulo',
   'manga.update.added_other': '+{n} novos capítulos',
 

@@ -55,12 +55,14 @@ export function MangaDetail(): React.ReactNode {
   })
 
   const manga = detail.data?.manga
+  const inLibraryRef = useRef(false)
+  inLibraryRef.current = Boolean(manga?.inLibrary)
 
   // A source search only stores the minimum (id, title, cover). Details and
   // chapters exist only after pulling from the remote source — which we do
   // automatically once on first visit, and again whenever the user clicks
-  // Update. Both share one AbortController so Stop or navigating away aborts
-  // the in-flight request cleanly.
+  // Update. Both share one AbortController so switching titles or leaving the
+  // screen cleans up the client listener cleanly.
   const [fetching, setFetching] = useState(false)
   const [fetchError, setFetchError] = useState<unknown>(null)
   const [updateOutcome, setUpdateOutcome] = useState<ChapterUpdateOutcome>(null)
@@ -78,7 +80,6 @@ export function MangaDetail(): React.ReactNode {
       setFetchError(null)
       setUpdateOutcome(null)
 
-      let aborted = false
       try {
         const res = await request<FetchMangaAndChaptersMutation>(
           FETCH_MANGA_AND_CHAPTERS_MUTATION,
@@ -91,33 +92,22 @@ export function MangaDetail(): React.ReactNode {
           setUpdateOutcome(added > 0 ? { kind: 'added', count: added } : { kind: 'upToDate' })
         }
       } catch (err) {
-        if (runSeq.current !== seq || isAbortError(err)) {
-          aborted = true
-          return
-        }
+        if (runSeq.current !== seq || isAbortError(err)) return
         setFetchError(err)
       } finally {
         if (abortRef.current === controller) abortRef.current = null
         if (runSeq.current === seq) setFetching(false)
-        if (!aborted) {
-          // Refresh even on a partial GraphQL error: Suwayomi often initializes
-          // title metadata before the extension reports "No chapters found".
-          void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
+        // Always mark this title stale once settled — even after an unmount
+        // abort or partial GraphQL error, Suwayomi finishes the fetch on the
+        // server, so the next visit picks up the updated chapters.
+        void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
+        if (inLibraryRef.current) {
           void qc.invalidateQueries({ queryKey: ['library'] })
         }
       }
     },
     [mangaId, qc],
   )
-
-  const stopUpdate = useCallback((): void => {
-    runSeq.current += 1
-    abortRef.current?.abort()
-    abortRef.current = null
-    setFetching(false)
-    setFetchError(null)
-    setUpdateOutcome({ kind: 'stopped' })
-  }, [])
 
   // Guard against re-firing and abort any in-flight update when switching
   // titles or leaving the screen.
@@ -367,7 +357,6 @@ export function MangaDetail(): React.ReactNode {
           lastFetchedAt={lastFetchedAt}
           updateOutcome={updateOutcome}
           onUpdate={triggerManualUpdate}
-          onStopUpdate={stopUpdate}
           onRetry={triggerManualUpdate}
         />
       </div>
