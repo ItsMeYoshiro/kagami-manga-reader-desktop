@@ -4,8 +4,8 @@ import { useMissingSources } from '@/lib/backup/useMissingSources'
 import { useLanguage } from '@/lib/i18n'
 
 /**
- * Dismissible library notice listing sources referenced by imported titles
- * whose extensions are not yet installed. Clears automatically as soon as the
+ * Dismissible library notice listing sources referenced by library titles
+ * whose extensions are not installed. Clears automatically as soon as the
  * missing extensions are installed.
  */
 export function MissingSourcesBanner(): React.ReactNode {

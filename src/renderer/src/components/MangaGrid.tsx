@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { assetUrl } from '@/lib/gql/client'
 import { EmptyState } from '@/components/ui'
-import { LibraryIcon } from '@/components/ui/Icons'
+import { AlertIcon, LibraryIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 import { DEFAULT_DISPLAY, type LibraryDisplaySettings } from '@/lib/library/controls'
 
@@ -78,8 +78,10 @@ export function CoverCard({
   const missingSource = m.source === null && m.sourceId !== undefined && m.sourceId !== '0'
   const langCode = display.showLanguage && m.source?.lang ? m.source.lang.toUpperCase() : null
   const missingLabel = missingSource ? missingSourceName ?? t('grid.missingSource') : null
-  const sourceName =
-    missingLabel ?? (display.showSource && m.source?.displayName ? m.source.displayName : null)
+  const sourceName = display.showSource
+    ? (missingLabel ?? m.source?.displayName ?? null)
+    : null
+  const showMissingIcon = missingSource && !sourceName
   const tooltipSource = missingLabel ?? m.source?.displayName ?? null
   const showImage = Boolean(m.thumbnailUrl) && !imgFailed
 
@@ -131,7 +133,7 @@ export function CoverCard({
           </div>
         ) : null}
 
-        {langCode || sourceName ? (
+        {langCode || sourceName || showMissingIcon ? (
           <div className="pointer-events-none absolute top-2 start-2.5 flex max-w-[65%] flex-col items-start gap-1">
             {langCode ? (
               <span className="rounded-full bg-black/70 px-1.5 py-px text-[10px] leading-4 font-medium text-txt">
@@ -145,6 +147,13 @@ export function CoverCard({
                 }`}
               >
                 {sourceName}
+              </span>
+            ) : showMissingIcon ? (
+              <span
+                aria-label={missingLabel ?? undefined}
+                className="grid h-5 w-5 place-items-center rounded-full bg-black/75 text-warn"
+              >
+                <AlertIcon className="h-3.5 w-3.5" />
               </span>
             ) : null}
           </div>

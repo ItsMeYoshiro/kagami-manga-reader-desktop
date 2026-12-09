@@ -178,3 +178,12 @@ export function ArrowDownIcon({ className }: Props): React.ReactNode {
     </svg>
   )
 }
+
+export function AlertIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="16" height="16" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M12 8v4.5M12 16h.01" />
+    </svg>
+  )
+}

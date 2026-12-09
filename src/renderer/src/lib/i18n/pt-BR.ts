@@ -50,7 +50,7 @@ export const ptBR = {
   'library.nothingUpdated.none':
     'Nada foi atualizado: nenhum mangá se qualificou pelos filtros. Ajuste em Filtros.',
   'library.missingSources.named':
-    'Fontes faltando do backup: {names}. Instale as extensões para atualizar esses títulos.',
+    'Alguns títulos da biblioteca usam fontes não instaladas: {names}.',
   'library.missingSources.more_one': '+{n} outra fonte',
   'library.missingSources.more_other': '+{n} outras fontes',
   'library.missingSources.unnamed_one': '{titles} títulos usam {n} fonte não instalada.',
