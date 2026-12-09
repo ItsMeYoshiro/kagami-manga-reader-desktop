@@ -10,6 +10,7 @@ import type { Dictionary } from './types'
 export const en: Dictionary = {
   // --- navigation ----------------------------------------------------------
   'nav.library': 'Library',
+  'nav.updates': 'Updates',
   'nav.browse': 'Browse',
   'nav.downloads': 'Downloads',
   'nav.extensions': 'Extensions',
@@ -245,6 +246,19 @@ export const en: Dictionary = {
   'downloads.empty.title': 'The queue is empty',
   'downloads.empty.body': "Download chapters from a title's page to read them offline.",
   'downloads.empty.action': 'Go to the library',
+
+  // --- updates -------------------------------------------------------------
+  'updates.title': 'Updates',
+  'updates.loading': 'Loading updates…',
+  'updates.today': 'Today',
+  'updates.yesterday': 'Yesterday',
+  'updates.more_one': '+{n} more',
+  'updates.more_other': '+{n} more',
+  'updates.showLess': 'Show less',
+  'updates.loadMore': 'Load more',
+  'updates.loadingMore': 'Loading…',
+  'updates.empty.title': 'No updates yet',
+  'updates.empty.body': 'Recent chapters from titles in your library will show up here.',
   'downloads.state.QUEUED': 'Queued',
   'downloads.state.DOWNLOADING': 'Downloading',
   'downloads.state.FINISHED': 'Done',

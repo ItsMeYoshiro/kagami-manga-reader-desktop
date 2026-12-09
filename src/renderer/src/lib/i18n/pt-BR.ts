@@ -10,6 +10,7 @@
 export const ptBR = {
   // --- navigation -----------------------------------------------------------
   'nav.library': 'Biblioteca',
+  'nav.updates': 'Atualizações',
   'nav.browse': 'Explorar',
   'nav.downloads': 'Downloads',
   'nav.extensions': 'Extensões',
@@ -246,6 +247,19 @@ export const ptBR = {
   'downloads.empty.title': 'A fila está vazia',
   'downloads.empty.body': 'Baixe capítulos pela tela de um mangá para lê-los sem internet.',
   'downloads.empty.action': 'Ir para a biblioteca',
+
+  // --- updates -------------------------------------------------------------
+  'updates.title': 'Atualizações',
+  'updates.loading': 'Carregando atualizações…',
+  'updates.today': 'Hoje',
+  'updates.yesterday': 'Ontem',
+  'updates.more_one': '+{n} mais',
+  'updates.more_other': '+{n} mais',
+  'updates.showLess': 'Mostrar menos',
+  'updates.loadMore': 'Carregar mais',
+  'updates.loadingMore': 'Carregando…',
+  'updates.empty.title': 'Nenhuma atualização ainda',
+  'updates.empty.body': 'Os capítulos recentes dos mangás da sua biblioteca aparecerão aqui.',
   'downloads.state.QUEUED': 'Na fila',
   'downloads.state.DOWNLOADING': 'Baixando',
   'downloads.state.FINISHED': 'Concluído',
