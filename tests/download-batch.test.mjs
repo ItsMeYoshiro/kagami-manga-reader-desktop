@@ -8,7 +8,7 @@ const {
   filterChapters,
   queuedChapterIds,
   partitionSelection,
-  chaptersBelowToToggleRead,
+  chaptersPreviousToToggleRead,
   toggleSelectionRange,
   failedQueueIds,
   applyDownloadUpdates,
@@ -46,33 +46,43 @@ test('partitionSelection splits selected chapters into download, cancel, delete,
   })
 })
 
-test('chaptersBelowToToggleRead targets only chapters below that need to change state', () => {
-  const mixed = [
-    { id: 5, isRead: false },
-    { id: 4, isRead: false },
-    { id: 3, isRead: true },
-    { id: 2, isRead: false },
-    { id: 1, isRead: true },
+test('chaptersPreviousToToggleRead follows sourceOrder regardless of display sort and skips unchanged rows', () => {
+  const desc = [
+    { id: 5, isRead: false, sourceOrder: 5 },
+    { id: 4, isRead: false, sourceOrder: 4 },
+    { id: 3, isRead: true, sourceOrder: 3 },
+    { id: 2, isRead: false, sourceOrder: 2 },
+    { id: 1, isRead: true, sourceOrder: 1 },
   ]
+  const asc = [...desc].reverse()
 
-  // Unread pivot: marks itself and all unread chapters below it (skipping already-read ones).
-  assert.deepEqual(chaptersBelowToToggleRead(mixed, new Set([5])), {
+  // Unread pivot (ch 4): marks itself and earlier unread ch 2, never newer ch 5,
+  // regardless of whether the UI list is sorted descending or ascending.
+  assert.deepEqual(chaptersPreviousToToggleRead(desc, new Set([4])), {
     isRead: true,
-    ids: [5, 4, 2],
+    ids: [4, 2],
+  })
+  assert.deepEqual(chaptersPreviousToToggleRead(asc, new Set([4])), {
+    isRead: true,
+    ids: [2, 4],
   })
 
-  // Read pivot: marks itself and all read chapters below it (skipping already-unread ones).
-  assert.deepEqual(chaptersBelowToToggleRead(mixed, new Set([3])), {
+  // Read pivot (ch 3): marks itself and earlier read ch 1, skipping unread ch 2.
+  assert.deepEqual(chaptersPreviousToToggleRead(desc, new Set([3])), {
     isRead: false,
     ids: [3, 1],
   })
+  assert.deepEqual(chaptersPreviousToToggleRead(asc, new Set([3])), {
+    isRead: false,
+    ids: [1, 3],
+  })
 
-  // Pivot with no other chapters below needing a state change returns null.
-  assert.equal(chaptersBelowToToggleRead(mixed, new Set([2])), null)
+  // Pivot with no earlier chapters needing a state change returns null.
+  assert.equal(chaptersPreviousToToggleRead(desc, new Set([2])), null)
 
-  // Last row or multi-selection returns null.
-  assert.equal(chaptersBelowToToggleRead(mixed, new Set([1])), null)
-  assert.equal(chaptersBelowToToggleRead(mixed, new Set([5, 4])), null)
+  // First chapter or multi-selection returns null.
+  assert.equal(chaptersPreviousToToggleRead(desc, new Set([1])), null)
+  assert.equal(chaptersPreviousToToggleRead(desc, new Set([5, 4])), null)
 })
 
 test('toggleSelectionRange toggles single items and applies Shift-click ranges', () => {
