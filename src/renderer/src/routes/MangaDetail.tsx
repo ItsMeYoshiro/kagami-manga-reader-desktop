@@ -137,7 +137,14 @@ export function MangaDetail(): React.ReactNode {
             would sit half a metre from its title. */}
         <div className="relative mx-auto max-w-[1120px] px-6 pt-4">
           <div className="flex items-center gap-2">
-            <IconButton label={t('manga.back')} onClick={() => navigate(-1)}>
+            <IconButton
+              label={t('manga.back')}
+              onClick={() => {
+                const idx = (window.history.state as { idx?: number } | null)?.idx
+                if (typeof idx === 'number' && idx > 0) navigate(-1)
+                else navigate('/library', { replace: true })
+              }}
+            >
               <BackIcon />
             </IconButton>
             <span className="truncate text-xs text-txt3">{manga.source?.displayName}</span>
@@ -192,7 +199,11 @@ export function MangaDetail(): React.ReactNode {
                 {resume ? (
                   <Button
                     tone="primary"
-                    onClick={() => navigate(`/manga/${mangaId}/chapter/${resume.id}`)}
+                    onClick={() =>
+                      navigate(`/manga/${mangaId}/chapter/${resume.id}`, {
+                        state: { fromManga: true },
+                      })
+                    }
                   >
                     {started ? t('manga.continue') : t('manga.start')}
                   </Button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
@@ -42,6 +42,7 @@ export function Reader(): React.ReactNode {
   const id = Number(chapterId)
   const manga = Number(mangaId)
   const navigate = useNavigate()
+  const location = useLocation()
   const qc = useQueryClient()
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
@@ -128,6 +129,14 @@ export function Reader(): React.ReactNode {
 
   // --- Navigation ----------------------------------------------------------
 
+  // Pop back to the existing MangaDetail entry when opened from it so pressing
+  // Back on MangaDetail returns to Library/Browse instead of re-entering the
+  // reader; replace the route when opened directly (e.g. deep link).
+  const exitReader = useCallback(() => {
+    if ((location.state as { fromManga?: boolean } | null)?.fromManga) navigate(-1)
+    else navigate(`/manga/${mangaId}`, { replace: true })
+  }, [location.state, mangaId, navigate])
+
   const { prevChapter, nextChapter, goChapter, nextPage, prevPage } = useChapterNav({
     mangaId,
     // The footer's chapter buttons move from the chapter being read.
@@ -194,7 +203,7 @@ export function Reader(): React.ReactNode {
       // Escape steps out one level at a time: full screen first, then the reader.
       if (e.key === 'Escape') {
         if (fullScreen) setFullScreen(false)
-        else navigate(`/manga/${mangaId}`)
+        else exitReader()
         return
       }
 
@@ -229,7 +238,7 @@ export function Reader(): React.ReactNode {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [view.mode, nextPage, prevPage, navigate, mangaId, setZoom, fullScreen, setFullScreen])
+  }, [view.mode, nextPage, prevPage, exitReader, setZoom, fullScreen, setFullScreen])
 
   // --- Render --------------------------------------------------------------
 
@@ -267,7 +276,7 @@ export function Reader(): React.ReactNode {
       onMouseLeave={() => setRevealed(null)}
     >
       <header className={`${bar('top')} flex items-center gap-2 bg-black/85 px-3 py-1.5 backdrop-blur`}>
-        <IconButton label={t('reader.exit')} onClick={() => navigate(`/manga/${mangaId}`)}>
+        <IconButton label={t('reader.exit')} onClick={exitReader}>
           <BackIcon />
         </IconButton>
 
