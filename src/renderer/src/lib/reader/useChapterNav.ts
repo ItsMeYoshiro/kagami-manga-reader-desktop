@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { ReaderChapter } from './useChapterPages'
 
 /** All the navigation needs of a chapter is a way to address it. */
@@ -38,6 +38,7 @@ export function useChapterNav({
   setIndex: Dispatch<SetStateAction<number>>
 }): ChapterNav {
   const navigate = useNavigate()
+  const location = useLocation()
 
   // sourceOrder is the real reading order: chapterNumber jumps (62 -> 1183)
   // when a source has gaps in its translations.
@@ -54,11 +55,15 @@ export function useChapterNav({
   const goChapter = useCallback(
     (target: Sibling | null) => {
       if (!target) return
-      // `replace`, so that leaving the reader goes back to the manga rather
-      // than walking back through every chapter that was read.
-      navigate(`/manga/${mangaId}/chapter/${target.id}`, { replace: true })
+      // `replace` (preserving `location.state`) so leaving the reader still
+      // pops straight back to the manga entry rather than walking back through
+      // every chapter that was read.
+      navigate(`/manga/${mangaId}/chapter/${target.id}`, {
+        replace: true,
+        state: location.state,
+      })
     },
-    [navigate, mangaId],
+    [navigate, mangaId, location.state],
   )
 
   const nextPage = useCallback(() => {

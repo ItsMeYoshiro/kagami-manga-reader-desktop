@@ -464,7 +464,9 @@ export function ChapterList({
                   onClick={(e) =>
                     selecting
                       ? toggleSelected(c.id, e.shiftKey)
-                      : navigate(`/manga/${mangaId}/chapter/${c.id}`)
+                      : navigate(`/manga/${mangaId}/chapter/${c.id}`, {
+                          state: { fromManga: true },
+                        })
                   }
                   role={selecting ? 'checkbox' : undefined}
                   aria-checked={selecting ? isSelected : undefined}
