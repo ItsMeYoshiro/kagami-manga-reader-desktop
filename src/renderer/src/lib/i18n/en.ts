@@ -49,6 +49,13 @@ export const en: Dictionary = {
     'Nothing was updated: the filters excluded {n} titles. Adjust them under Filters.',
   'library.nothingUpdated.none':
     'Nothing was updated: no title matched the filters. Adjust them under Filters.',
+  'library.missingSources.named':
+    'Missing sources from backup: {names}. Install their extensions to update these titles.',
+  'library.missingSources.more_one': '+{n} other source',
+  'library.missingSources.more_other': '+{n} other sources',
+  'library.missingSources.unnamed_one': '{titles} titles use {n} uninstalled source.',
+  'library.missingSources.unnamed_other': '{titles} titles use {n} uninstalled sources.',
+  'library.missingSources.dismiss': 'Dismiss',
   'library.search.placeholder': 'Search library…',
   'library.search.clear': 'Clear search',
   'library.search.emptyTitle': 'No matching titles',
@@ -233,6 +240,16 @@ export const en: Dictionary = {
   'ext.tab.installed': 'Installed ({n})',
   'ext.tab.updates': 'Updates ({n})',
   'ext.tab.available': 'Available ({n})',
+  'ext.tab.missing': 'Missing ({n})',
+  'ext.missing.unknownSource': 'Unknown source ({id})',
+  'ext.missing.search': 'Search available',
+  'ext.missing.entries_one': 'Show {n} affected title',
+  'ext.missing.entries_other': 'Show {n} affected titles',
+  'ext.missing.noMatch':
+    'No matching extension found in your repositories — the source may have shut down or changed name; open a title above to migrate it.',
+  'ext.missing.unnamedHint':
+    'Source name unavailable — select the backup file in Preferences to identify it by name (no restore needed), or open a title above to migrate it.',
+  'ext.missing.allInstalled': 'Every source in your library is installed.',
   'ext.actionError': 'Could not finish that on {name}. {error}',
   'ext.actionRefused':
     'The server turned it down without saying why — the download may have failed, or the extension may have left the repository.',
