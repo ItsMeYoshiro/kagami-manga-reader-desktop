@@ -1,0 +1,149 @@
+/**
+ * Pure date-bucketing and per-manga clustering helpers for the Updates feed.
+ *
+ * Kept free of React and GraphQL imports so Node's test runner can exercise
+ * timestamp normalization, day grouping, and batch collapse directly.
+ */
+
+const DAY_MS = 86_400_000
+/** Small buffer for clock skew / timezone differences on source upload dates. */
+const FUTURE_SKEW_MS = DAY_MS * 2
+
+export interface UpdateChapterItem {
+  id: number
+  name: string
+  chapterNumber: number
+  uploadDate?: string | number | null
+  fetchedAt?: string | number | null
+  isRead: boolean
+  isDownloaded: boolean
+  lastPageRead: number
+  pageCount: number
+  scanlator?: string | null
+  manga: {
+    id: number
+    title: string
+    thumbnailUrl?: string | null
+    inLibraryAt?: string | number | null
+    source?: { displayName: string } | null
+  }
+}
+
+export type DayBucketKind = 'today' | 'yesterday' | 'date'
+
+export interface UpdateMangaCluster<T extends UpdateChapterItem = UpdateChapterItem> {
+  /** Stable React key combining day and manga ID. */
+  key: string
+  manga: T['manga']
+  /** Chapters for this manga on this day, preserving feed order (newest first). */
+  chapters: T[]
+  /** Release timestamp (epoch ms) of the newest chapter in this cluster. */
+  latestMs: number
+  unreadCount: number
+}
+
+export interface UpdateDayGroup<T extends UpdateChapterItem = UpdateChapterItem> {
+  /** Local calendar key (`YYYY-MM-DD`) or `'unknown'` when neither timestamp is usable. */
+  dayKey: string
+  kind: DayBucketKind
+  /** Representative timestamp (epoch ms) for formatting `kind === 'date'` headings. */
+  timestampMs: number
+  entries: UpdateMangaCluster<T>[]
+}
+
+/**
+ * Normalizes a Suwayomi timestamp (`LongString` or number) to epoch ms.
+ *
+ * Suwayomi returns `uploadDate` in epoch milliseconds, whereas `fetchedAt` and
+ * `inLibraryAt` are stored in epoch seconds (`< 1e11`).
+ */
+export function toEpochMillis(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined || raw === '') return null
+  const n = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return null
+  return n < 1e11 ? n * 1000 : n
+}
+
+/**
+ * Resolves the effective release timestamp (epoch ms) for an Updates row.
+ *
+ * Prefers `uploadDate` when present and plausible (not far in the future due to
+ * a broken source parser), falling back to `fetchedAt`.
+ */
+export function chapterReleaseMillis(
+  chapter: Pick<UpdateChapterItem, 'uploadDate' | 'fetchedAt'>,
+  nowMs = Date.now(),
+): number | null {
+  const upload = toEpochMillis(chapter.uploadDate)
+  if (upload !== null && upload <= nowMs + FUTURE_SKEW_MS) return upload
+  return toEpochMillis(chapter.fetchedAt)
+}
+
+/** Formats an epoch ms timestamp as a local calendar date key (`YYYY-MM-DD`). */
+export function localDayKey(ms: number): string {
+  const d = new Date(ms)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** Classifies a local `YYYY-MM-DD` day key relative to `nowMs`. */
+export function classifyDayBucket(dayKey: string, nowMs = Date.now()): DayBucketKind {
+  if (dayKey === localDayKey(nowMs)) return 'today'
+  const yesterday = new Date(nowMs)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (dayKey === localDayKey(yesterday.getTime())) return 'yesterday'
+  return 'date'
+}
+
+/**
+ * Groups chronologically ordered chapters into local calendar day sections,
+ * collapsing multiple chapters from the same manga on the same day into one
+ * expandable cluster so batch releases never flood the feed.
+ */
+export function groupUpdateEntries<T extends UpdateChapterItem>(
+  chapters: readonly T[],
+  nowMs = Date.now(),
+): UpdateDayGroup<T>[] {
+  const days: UpdateDayGroup<T>[] = []
+  const dayByKey = new Map<string, UpdateDayGroup<T>>()
+  const clusterByKey = new Map<string, UpdateMangaCluster<T>>()
+
+  for (const ch of chapters) {
+    const ms = chapterReleaseMillis(ch, nowMs)
+    const dayKey = ms !== null ? localDayKey(ms) : 'unknown'
+
+    let group = dayByKey.get(dayKey)
+    if (!group) {
+      group = {
+        dayKey,
+        kind: ms !== null ? classifyDayBucket(dayKey, nowMs) : 'date',
+        timestampMs: ms ?? 0,
+        entries: [],
+      }
+      dayByKey.set(dayKey, group)
+      days.push(group)
+    }
+
+    const clusterKey = `${dayKey}:${ch.manga.id}`
+    let cluster = clusterByKey.get(clusterKey)
+    if (!cluster) {
+      cluster = {
+        key: clusterKey,
+        manga: ch.manga,
+        chapters: [],
+        latestMs: ms ?? 0,
+        unreadCount: 0,
+      }
+      clusterByKey.set(clusterKey, cluster)
+      group.entries.push(cluster)
+    }
+
+    cluster.chapters.push(ch)
+    if (!ch.isRead) cluster.unreadCount += 1
+    if (ms !== null && ms > cluster.latestMs) cluster.latestMs = ms
+  }
+
+  return days
+}

@@ -3639,6 +3639,19 @@ export type RestoreStatusQueryVariables = Exact<{
 
 export type RestoreStatusQuery = { restoreStatus: { state: BackupRestoreState, mangaProgress: number, totalManga: number } | null };
 
+export type BookmarkedChaptersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type BookmarkedChaptersQuery = { chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, uploadDate: string, isRead: boolean, isBookmarked: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, sourceOrder: number, manga: { id: number, title: string, thumbnailUrl: string | null, inLibrary: boolean, source: { displayName: string } | null } }> } };
+
+export type UpdateChaptersBookmarkMutationVariables = Exact<{
+  ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
+  isBookmarked: Scalars['Boolean']['input'];
+}>;
+
+
+export type UpdateChaptersBookmarkMutation = { updateChapters: { chapters: Array<{ id: number, isBookmarked: boolean }> } | null };
+
 export type CategoriesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -3919,6 +3932,21 @@ export type TrackerAuthUrlQueryVariables = Exact<{
 
 export type TrackerAuthUrlQuery = { tracker: { id: number, authUrl: string | null } };
 
+export type MangaTrackRecordsQueryVariables = Exact<{
+  mangaId: Scalars['Int']['input'];
+}>;
+
+
+export type MangaTrackRecordsQuery = { trackRecords: { nodes: Array<{ id: number, mangaId: number, trackerId: number, remoteId: string, libraryId: string | null, title: string, lastChapterRead: number, totalChapters: number, status: number, score: number, displayScore: string, startDate: string, finishDate: string, private: boolean, remoteUrl: string }> } };
+
+export type SearchTrackerQueryVariables = Exact<{
+  trackerId: Scalars['Int']['input'];
+  query: Scalars['String']['input'];
+}>;
+
+
+export type SearchTrackerQuery = { searchTracker: { trackSearches: Array<{ remoteId: string, title: string, publishingStatus: string, publishingType: string, startDate: string, summary: string, totalChapters: number, trackingUrl: string }> } };
+
 export type LoginTrackerOAuthMutationVariables = Exact<{
   trackerId: Scalars['Int']['input'];
   callbackUrl: Scalars['String']['input'];
@@ -3942,21 +3970,6 @@ export type LogoutTrackerMutationVariables = Exact<{
 
 
 export type LogoutTrackerMutation = { logoutTracker: { tracker: { id: number, isLoggedIn: boolean, isTokenExpired: boolean } } };
-
-export type MangaTrackRecordsQueryVariables = Exact<{
-  mangaId: Scalars['Int']['input'];
-}>;
-
-
-export type MangaTrackRecordsQuery = { trackRecords: { nodes: Array<{ id: number, mangaId: number, trackerId: number, remoteId: string, libraryId: string | null, title: string, lastChapterRead: number, totalChapters: number, status: number, score: number, displayScore: string, startDate: string, finishDate: string, private: boolean, remoteUrl: string }> } };
-
-export type SearchTrackerQueryVariables = Exact<{
-  trackerId: Scalars['Int']['input'];
-  query: Scalars['String']['input'];
-}>;
-
-
-export type SearchTrackerQuery = { searchTracker: { trackSearches: Array<{ remoteId: string, title: string, publishingStatus: string, publishingType: string, startDate: string, summary: string, totalChapters: number, trackingUrl: string }> } };
 
 export type BindTrackMutationVariables = Exact<{
   mangaId: Scalars['Int']['input'];
@@ -4003,15 +4016,10 @@ export type TrackProgressMutationVariables = Exact<{
 
 export type TrackProgressMutation = { trackProgress: { trackRecords: Array<{ id: number, lastChapterRead: number, status: number }> } | null };
 
-export type BookmarkedChaptersQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type BookmarkedChaptersQuery = { chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, uploadDate: string, isRead: boolean, isBookmarked: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, sourceOrder: number, manga: { id: number, title: string, thumbnailUrl?: string | null, inLibrary: boolean, source?: { displayName: string } | null } }> } };
-
-export type UpdateChaptersBookmarkMutationVariables = Exact<{
-  ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
-  isBookmarked: Scalars['Boolean']['input'];
+export type UpdatesChaptersQueryVariables = Exact<{
+  first: Scalars['Int']['input'];
+  offset: Scalars['Int']['input'];
 }>;
 
 
-export type UpdateChaptersBookmarkMutation = { updateChapters?: { chapters: Array<{ id: number, isBookmarked: boolean }> } | null };
+export type UpdatesChaptersQuery = { chapters: { totalCount: number, pageInfo: { hasNextPage: boolean }, nodes: Array<{ id: number, name: string, chapterNumber: number, uploadDate: string, fetchedAt: string, isRead: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, scanlator: string | null, manga: { id: number, title: string, thumbnailUrl: string | null, inLibraryAt: string, source: { displayName: string } | null } }> } };
