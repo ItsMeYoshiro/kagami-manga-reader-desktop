@@ -74,3 +74,14 @@ export const UPDATE_CHAPTER_MUTATION = gql`
     }
   }
 `
+
+export const UPDATE_CHAPTERS_READ_MUTATION = gql`
+  mutation UpdateChaptersRead($ids: [Int!]!, $isRead: Boolean!) {
+    updateChapters(input: { ids: $ids, patch: { isRead: $isRead } }) {
+      chapters {
+        id
+        isRead
+      }
+    }
+  }
+`

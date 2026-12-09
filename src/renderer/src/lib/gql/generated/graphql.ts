@@ -3842,6 +3842,14 @@ export type UpdateChapterMutationVariables = Exact<{
 
 export type UpdateChapterMutation = { updateChapter: { chapter: { id: number, isRead: boolean, isBookmarked: boolean, lastPageRead: number } } | null };
 
+export type UpdateChaptersReadMutationVariables = Exact<{
+  ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
+  isRead: Scalars['Boolean']['input'];
+}>;
+
+
+export type UpdateChaptersReadMutation = { updateChapters: { chapters: Array<{ id: number, isRead: boolean }> } | null };
+
 export type CopyReadChaptersMutationVariables = Exact<{
   ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
 }>;
