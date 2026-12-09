@@ -14,6 +14,7 @@ export const MANGA_DETAIL_QUERY = gql`
       realUrl
       inLibrary
       initialized
+      chaptersLastFetchedAt
       unreadCount
       downloadCount
       source {
@@ -55,6 +56,10 @@ export const FETCH_MANGA_AND_CHAPTERS_MUTATION = gql`
       manga {
         id
         initialized
+        chaptersLastFetchedAt
+      }
+      chapters {
+        id
       }
     }
   }
