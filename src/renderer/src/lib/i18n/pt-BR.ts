@@ -99,6 +99,7 @@ export const ptBR = {
   'grid.empty': 'Nada por aqui ainda.',
   'grid.progress': '{read} de {total} capítulos lidos',
   'grid.inLibrary': 'na biblioteca',
+  'grid.missingSource': 'Fonte não instalada',
   'grid.totalChapters': '{n} cap',
 
   // --- browse ------------------------------------------------------------

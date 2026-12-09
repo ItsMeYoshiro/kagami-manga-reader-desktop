@@ -17,6 +17,7 @@ import { LibrarySettingsMenu } from '@/components/LibrarySettingsMenu'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
+import { useMissingSources } from '@/lib/backup/useMissingSources'
 import { UpdateFilters } from '@/components/UpdateFilters'
 import { MissingSourcesBanner } from '@/components/MissingSourcesBanner'
 import {
@@ -42,6 +43,7 @@ export function Library(): React.ReactNode {
   const { t, tp, language } = useLanguage()
   const { filters, sort, display } = useLibraryView()
   const { running, done, total, skipped, lastUpdate, connected } = useLibraryUpdate()
+  const { namesById: missingSourceNames } = useMissingSources()
 
   const { data, isLoading, error } = useLibrary()
 
@@ -404,6 +406,7 @@ export function Library(): React.ReactNode {
                 items={shelf.items}
                 summary={shelf.summary}
                 display={display}
+                sourceNames={missingSourceNames}
                 onOpen={() => pick(shelf.id)}
               />
             ))}
@@ -413,11 +416,12 @@ export function Library(): React.ReactNode {
                 items={grouped.uncategorized.items}
                 summary={grouped.uncategorized.summary}
                 display={display}
+                sourceNames={missingSourceNames}
               />
             ) : null}
           </div>
         ) : (
-          <MangaGrid items={shown} display={display} />
+          <MangaGrid items={shown} display={display} sourceNames={missingSourceNames} />
         )}
       </div>
 

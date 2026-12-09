@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { assetUrl } from '@/lib/gql/client'
 import { EmptyState } from '@/components/ui'
+import { LibraryIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 import { DEFAULT_DISPLAY, type LibraryDisplaySettings } from '@/lib/library/controls'
 
@@ -13,19 +15,23 @@ export type MangaCard = {
   id: number
   title: string
   thumbnailUrl?: string | null
+  sourceId?: string
   inLibrary?: boolean
   unreadCount?: number
   downloadCount?: number
-  source?: { displayName?: string | null; lang?: string | null } | null
+  source?: { id?: string; displayName?: string | null; lang?: string | null } | null
   chapters?: { totalCount: number }
 }
 
 export function MangaGrid({
   items,
   display = DEFAULT_DISPLAY,
+  sourceNames,
 }: {
   items: MangaCard[]
   display?: LibraryDisplaySettings
+  /** Optional map of sourceId -> name for uninstalled backup sources. */
+  sourceNames?: ReadonlyMap<string, string>
 }): React.ReactNode {
   const t = useT()
   if (items.length === 0) {
@@ -35,7 +41,14 @@ export function MangaGrid({
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-3.5 p-6">
       {items.map((m) => (
-        <CoverCard key={m.id} manga={m} display={display} />
+        <CoverCard
+          key={m.id}
+          manga={m}
+          display={display}
+          missingSourceName={
+            m.source === null && m.sourceId ? sourceNames?.get(m.sourceId) : undefined
+          }
+        />
       ))}
     </div>
   )
@@ -44,36 +57,56 @@ export function MangaGrid({
 export function CoverCard({
   manga: m,
   display = DEFAULT_DISPLAY,
+  missingSourceName,
 }: {
   manga: MangaCard
   display?: LibraryDisplaySettings
+  missingSourceName?: string
 }): React.ReactNode {
   const navigate = useNavigate()
   const t = useT()
+  const [imgFailed, setImgFailed] = useState(false)
+
+  useEffect(() => {
+    setImgFailed(false)
+  }, [m.thumbnailUrl])
 
   const total = m.chapters?.totalCount ?? 0
   const unread = m.unreadCount ?? 0
   const read = total - unread
   const progress = total > 0 && read > 0 ? read / total : 0
+  const missingSource = m.source === null && m.sourceId !== undefined && m.sourceId !== '0'
   const langCode = display.showLanguage && m.source?.lang ? m.source.lang.toUpperCase() : null
-  const sourceName = display.showSource && m.source?.displayName ? m.source.displayName : null
+  const missingLabel = missingSource ? missingSourceName ?? t('grid.missingSource') : null
+  const sourceName =
+    missingLabel ?? (display.showSource && m.source?.displayName ? m.source.displayName : null)
+  const tooltipSource = missingLabel ?? m.source?.displayName ?? null
+  const showImage = Boolean(m.thumbnailUrl) && !imgFailed
 
   return (
     <button
       onClick={() => navigate(`/manga/${m.id}`)}
       className="group block w-full text-start"
-      title={m.title}
+      title={tooltipSource ? `${m.title} · ${tooltipSource}` : m.title}
     >
       <div className="relative aspect-2/3 overflow-hidden rounded-card bg-raised ring-1 ring-white/8 transition duration-200 group-hover:-translate-y-0.5 group-hover:ring-accent group-focus-visible:ring-accent">
-        {m.thumbnailUrl ? (
+        {showImage ? (
           <img
             src={assetUrl(m.thumbnailUrl)}
             alt=""
             loading="lazy"
             decoding="async"
+            onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
           />
-        ) : null}
+        ) : (
+          /* When a source is not installed, Suwayomi cannot proxy its cover
+             and returns an error. Draw a quiet surface instead of the
+             browser's broken-image icon. */
+          <div className="grid h-full w-full place-items-center bg-gradient-to-b from-raised2/60 to-raised text-txt3/40">
+            <LibraryIcon className="h-9 w-9" />
+          </div>
+        )}
 
         {display.mode === 'overlay' ? (
           /* Darkens the foot of the cover just enough for the title to stay
@@ -106,7 +139,11 @@ export function CoverCard({
               </span>
             ) : null}
             {sourceName ? (
-              <span className="max-w-full truncate rounded-full bg-black/70 px-1.5 py-px text-[10px] leading-4 font-medium text-txt2">
+              <span
+                className={`max-w-full truncate rounded-full px-1.5 py-px text-[10px] leading-4 font-medium ${
+                  missingSource ? 'bg-black/75 text-warn' : 'bg-black/70 text-txt2'
+                }`}
+              >
                 {sourceName}
               </span>
             ) : null}
