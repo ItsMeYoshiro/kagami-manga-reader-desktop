@@ -10,12 +10,13 @@
 const DAY_MS = 86_400_000
 const MIN_GAP_DAYS = 1
 const MAX_GAP_DAYS = 120
+const MAX_OVERDUE_DAYS = 4
 const MAX_SAMPLE_RELEASES = 10
 
 export interface NextChapterEta {
   /** Estimated epoch ms of the next release. */
   expectedAt: number
-  /** Whole days from `now` until `expectedAt` (0 or negative means due soon). */
+  /** Whole days from `now` until `expectedAt` (0 or slightly negative means due soon). */
   daysUntil: number
   /** Median interval in days between recent drops. */
   cadenceDays: number
@@ -72,12 +73,14 @@ export function estimateNextChapter(
   const cadenceDays = Math.max(1, Math.round(median))
 
   const latest = distinctDrops[0]
-  const daysSinceLatest = (now - latest) / DAY_MS
-  if (daysSinceLatest > Math.max(cadenceDays * 2.5, cadenceDays + 14)) {
-    return null
-  }
-
   const expectedAt = latest + cadenceDays * DAY_MS
   const daysUntil = Math.round((expectedAt - now) / DAY_MS)
+
+  // Keep "due soon" only for a short grace window past the expected date
+  // (~1 day for daily/weekly, up to 4 days for monthly) and stay quiet once
+  // a series is meaningfully overdue or stalled.
+  const maxOverdueDays = Math.min(MAX_OVERDUE_DAYS, Math.max(1, Math.round(cadenceDays / 5)))
+  if (daysUntil < -maxOverdueDays) return null
+
   return { expectedAt, daysUntil, cadenceDays }
 }
