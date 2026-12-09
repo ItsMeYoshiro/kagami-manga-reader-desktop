@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Key } from '@/lib/i18n'
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, clampZoom } from './zoom'
+
+export { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, clampZoom }
 
 export type ReadingMode = 'paged-ltr' | 'paged-rtl' | 'continuous' | 'endless'
 export type FitMode = 'width' | 'height' | 'original'
@@ -13,17 +16,6 @@ export interface ReaderSettings {
   /** Multiplies whatever the fit mode arrived at. 1 is the fitted size. */
   zoom: number
 }
-
-/**
- * Zoom bounds. Below 1 is deliberate: on a tall page, pulling back to see the
- * whole thing at once is as useful as pushing in on a panel.
- */
-export const ZOOM_MIN = 0.5
-export const ZOOM_MAX = 4
-/** One wheel notch. Multiplicative, so each step feels the same at any zoom. */
-export const ZOOM_STEP = 1.1
-
-export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
 /**
  * Values and labels are kept apart: the values are persisted to localStorage

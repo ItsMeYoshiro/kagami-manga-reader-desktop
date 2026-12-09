@@ -12,6 +12,7 @@ import { useChapterNav } from '@/lib/reader/useChapterNav'
 import { usePreload } from '@/lib/reader/usePreload'
 import { useReadingProgress } from '@/lib/reader/useReadingProgress'
 import { useLongStrip } from '@/lib/reader/useLongStrip'
+import { stepZoom, zoomActionForKey } from '@/lib/reader/zoom'
 import {
   FIT_KEY,
   FITS,
@@ -83,6 +84,8 @@ export function Reader(): React.ReactNode {
   // treating it as disagreement would throw a webtoon back to paged reading
   // the moment the reader leaned in on something.
   const setZoom = useCallback((zoom: number) => setSettings({ zoom }), [setSettings])
+  const zoomNow = useRef(view.zoom)
+  zoomNow.current = view.zoom
 
   // --- Endless reading -----------------------------------------------------
 
@@ -193,10 +196,14 @@ export function Reader(): React.ReactNode {
       const target = e.target as HTMLElement | null
       if (target && ['SELECT', 'INPUT', 'TEXTAREA'].includes(target.tagName)) return
 
-      // Ctrl+0 is what every other zooming app uses to get back to 100%.
-      if (e.ctrlKey && e.key === '0') {
+      // Zoom with Ctrl/Cmd + +/-/0 (suppressing Chromium's window zoom) or bare
+      // +/-/0 for one-handed reading.
+      const zoomAction = zoomActionForKey(e)
+      if (zoomAction) {
         e.preventDefault()
-        setZoom(1)
+        const next = zoomAction === 'reset' ? 1 : stepZoom(zoomNow.current, zoomAction)
+        zoomNow.current = next
+        setZoom(next)
         return
       }
 
