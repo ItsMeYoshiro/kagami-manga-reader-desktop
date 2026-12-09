@@ -137,6 +137,16 @@ export function CheckIcon({ className }: Props): React.ReactNode {
   )
 }
 
+/** Checkmark with a small subscript down-arrow, for marking a chapter and those below it. */
+export function CheckDownIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="18" height="18" aria-hidden="true">
+      <path d="M3.5 10.5l3.5 3.5L15 6" />
+      <path d="M17.5 11.5v7.5m0 0l-2.5-2.5m2.5 2.5l2.5-2.5" />
+    </svg>
+  )
+}
+
 export function TrashIcon({ className }: Props): React.ReactNode {
   return (
     <svg {...base} className={className} width="18" height="18" aria-hidden="true">
