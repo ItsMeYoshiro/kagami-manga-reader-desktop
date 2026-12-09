@@ -21,6 +21,14 @@ export interface SelectionPartition {
   toDownload: number[]
   toCancel: number[]
   toDelete: number[]
+  toMarkRead: number[]
+  toMarkUnread: number[]
+}
+
+export interface BelowReadToggle {
+  /** Target `isRead` value to apply to every ID in `ids`. */
+  isRead: boolean
+  ids: number[]
 }
 
 /** Filters chapters for display while preserving their current sort order. */
@@ -76,15 +84,49 @@ export function partitionSelection(
   const toDownload: number[] = []
   const toCancel: number[] = []
   const toDelete: number[] = []
+  const toMarkRead: number[] = []
+  const toMarkUnread: number[] = []
 
   for (const c of chapters) {
     if (!selectedIds.has(c.id)) continue
     if (queuedIds.has(c.id)) toCancel.push(c.id)
     else if (c.isDownloaded) toDelete.push(c.id)
     else toDownload.push(c.id)
+
+    if (c.isRead) toMarkUnread.push(c.id)
+    else toMarkRead.push(c.id)
   }
 
-  return { toDownload, toCancel, toDelete }
+  return { toDownload, toCancel, toDelete, toMarkRead, toMarkUnread }
+}
+
+/**
+ * Computes the chapters affected by "mark this and below as read / unread"
+ * when exactly one chapter is selected in the current display order.
+ *
+ * Collects the selected chapter and every chapter below it whose read state
+ * differs from the target, skipping rows already in that state so nothing is
+ * flipped backwards. Returns `null` when zero or multiple chapters are
+ * selected, or when no chapter below the selected one would change.
+ */
+export function chaptersBelowToToggleRead(
+  chapters: readonly Pick<DownloadableChapter, 'id' | 'isRead'>[],
+  selectedIds: ReadonlySet<number>,
+): BelowReadToggle | null {
+  if (selectedIds.size !== 1) return null
+  const [pivotId] = selectedIds
+  const start = chapters.findIndex((c) => c.id === pivotId)
+  if (start === -1) return null
+
+  const targetRead = !chapters[start].isRead
+  const ids: number[] = []
+
+  for (let i = start; i < chapters.length; i++) {
+    const ch = chapters[i]
+    if (ch.isRead !== targetRead) ids.push(ch.id)
+  }
+
+  return ids.length > 1 ? { isRead: targetRead, ids } : null
 }
 
 /**

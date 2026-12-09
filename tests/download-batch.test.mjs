@@ -8,6 +8,7 @@ const {
   filterChapters,
   queuedChapterIds,
   partitionSelection,
+  chaptersBelowToToggleRead,
   toggleSelectionRange,
   failedQueueIds,
   applyDownloadUpdates,
@@ -33,14 +34,45 @@ test('downloadedChapterIds and queuedChapterIds preserve chapter list order', ()
   assert.deepEqual(queuedChapterIds(chapters, new Set([10, 40, 999])), [40, 10])
 })
 
-test('partitionSelection splits selected chapters into download, cancel, and delete buckets', () => {
+test('partitionSelection splits selected chapters into download, cancel, delete, and read buckets', () => {
   const selected = new Set([40, 30, 20, 10])
   const queued = new Set([20])
   assert.deepEqual(partitionSelection(chapters, selected, queued), {
     toDownload: [40, 10],
     toCancel: [20],
     toDelete: [30],
+    toMarkRead: [40, 30, 20],
+    toMarkUnread: [10],
   })
+})
+
+test('chaptersBelowToToggleRead targets only chapters below that need to change state', () => {
+  const mixed = [
+    { id: 5, isRead: false },
+    { id: 4, isRead: false },
+    { id: 3, isRead: true },
+    { id: 2, isRead: false },
+    { id: 1, isRead: true },
+  ]
+
+  // Unread pivot: marks itself and all unread chapters below it (skipping already-read ones).
+  assert.deepEqual(chaptersBelowToToggleRead(mixed, new Set([5])), {
+    isRead: true,
+    ids: [5, 4, 2],
+  })
+
+  // Read pivot: marks itself and all read chapters below it (skipping already-unread ones).
+  assert.deepEqual(chaptersBelowToToggleRead(mixed, new Set([3])), {
+    isRead: false,
+    ids: [3, 1],
+  })
+
+  // Pivot with no other chapters below needing a state change returns null.
+  assert.equal(chaptersBelowToToggleRead(mixed, new Set([2])), null)
+
+  // Last row or multi-selection returns null.
+  assert.equal(chaptersBelowToToggleRead(mixed, new Set([1])), null)
+  assert.equal(chaptersBelowToToggleRead(mixed, new Set([5, 4])), null)
 })
 
 test('toggleSelectionRange toggles single items and applies Shift-click ranges', () => {
