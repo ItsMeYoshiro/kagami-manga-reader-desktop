@@ -89,6 +89,7 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
             // Finished: new chapters may have arrived, and the "last updated"
             // timestamp only exists on the query.
             void qc.invalidateQueries({ queryKey: ['library'] })
+            void qc.invalidateQueries({ queryKey: ['updates'] })
             void qc.invalidateQueries({ queryKey: ['manga'] })
             void loadTimestamp()
           }

@@ -1,6 +1,7 @@
 import { HashRouter, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { ServerGate } from '@/components/ServerGate'
 import { Library } from '@/routes/Library'
+import { Updates } from '@/routes/Updates'
 import { Browse } from '@/routes/Browse'
 import { BrowseSource } from '@/routes/BrowseSource'
 import { MangaDetail } from '@/routes/MangaDetail'
@@ -15,7 +16,13 @@ import { LanguagePicker } from '@/components/LanguagePicker'
 import { SettingsMenu } from '@/components/SettingsMenu'
 import { UpdateNotice } from '@/components/UpdateNotice'
 import { useLibrary } from '@/lib/queries'
-import { BrowseIcon, DownloadIcon, ExtensionIcon, LibraryIcon } from '@/components/ui/Icons'
+import {
+  BrowseIcon,
+  DownloadIcon,
+  ExtensionIcon,
+  LibraryIcon,
+  UpdatesIcon,
+} from '@/components/ui/Icons'
 
 type Destination = {
   to: string
@@ -25,6 +32,7 @@ type Destination = {
 
 const DESTINATIONS: Destination[] = [
   { to: '/library', label: 'nav.library', Icon: LibraryIcon },
+  { to: '/updates', label: 'nav.updates', Icon: UpdatesIcon },
   { to: '/browse', label: 'nav.browse', Icon: BrowseIcon },
   { to: '/downloads', label: 'nav.downloads', Icon: DownloadIcon },
   { to: '/extensions', label: 'nav.extensions', Icon: ExtensionIcon },
@@ -141,6 +149,7 @@ export default function App(): React.ReactNode {
                   <Route path="/manga/:mangaId/chapter/:chapterId" element={<Reader />} />
                   <Route element={<Shell />}>
                     <Route path="/library" element={<Library />} />
+                    <Route path="/updates" element={<Updates />} />
                     <Route path="/browse" element={<Browse />} />
                     <Route path="/browse/:sourceId" element={<BrowseSource />} />
                     <Route path="/manga/:id" element={<MangaDetail />} />

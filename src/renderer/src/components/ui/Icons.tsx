@@ -62,6 +62,16 @@ export function ExtensionIcon({ className }: Props): React.ReactNode {
   )
 }
 
+/** A bell: new chapters arriving in the library. */
+export function UpdatesIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="24" height="24" aria-hidden="true">
+      <path d="M18 9.2a6 6 0 10-12 0c0 5.4-2.2 7-2.2 7h16.4S18 14.6 18 9.2z" />
+      <path d="M10 19.2a2.2 2.2 0 004 0" />
+    </svg>
+  )
+}
+
 /** A globe with meridians — the interface language. */
 export function LanguageIcon({ className }: Props): React.ReactNode {
   return (
