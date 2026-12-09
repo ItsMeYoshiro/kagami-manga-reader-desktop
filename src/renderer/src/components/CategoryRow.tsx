@@ -13,12 +13,15 @@ export function CategoryRow({
   items,
   summary,
   display,
+  sourceNames,
   onOpen,
 }: {
   name: string
   items: MangaCard[]
   summary: ShelfSummary
   display?: LibraryDisplaySettings
+  /** Optional map of sourceId -> name for uninstalled backup sources. */
+  sourceNames?: ReadonlyMap<string, string>
   /** Opens this folder in the full grid view; omitted for Uncategorized. */
   onOpen?: () => void
 }): React.ReactNode {
@@ -58,7 +61,13 @@ export function CategoryRow({
         <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
           {items.map((m) => (
             <div key={m.id} className="w-[150px] shrink-0">
-              <CoverCard manga={m} display={display} />
+              <CoverCard
+                manga={m}
+                display={display}
+                missingSourceName={
+                  m.source === null && m.sourceId ? sourceNames?.get(m.sourceId) : undefined
+                }
+              />
             </div>
           ))}
         </div>

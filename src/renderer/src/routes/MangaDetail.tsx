@@ -9,7 +9,7 @@ import { MangaCategories } from '@/components/MangaCategories'
 import { MangaTracking } from '@/components/MangaTracking'
 import { SourceMigration } from '@/components/SourceMigration'
 import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
-import { BackIcon, BookmarkIcon } from '@/components/ui/Icons'
+import { BackIcon, BookmarkIcon, LibraryIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { chapterToResume } from '@/lib/reader/resumeChapter'
 import { estimateNextChapter } from '@/lib/chapters/eta'
@@ -32,10 +32,12 @@ export function MangaDetail(): React.ReactNode {
   const { t, tp } = useLanguage()
   const [expanded, setExpanded] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
+  const [coverFailed, setCoverFailed] = useState(false)
   const coverDialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     setCoverOpen(false)
+    setCoverFailed(false)
   }, [mangaId])
 
   useEffect(() => {
@@ -106,7 +108,7 @@ export function MangaDetail(): React.ReactNode {
   // Left alone that is both a duplicated chip and a duplicated React key.
   const genres = [...new Set(manga.genre)]
   const read = chapters.filter((c) => c.isRead).length
-  const cover = manga.thumbnailUrl ? assetUrl(manga.thumbnailUrl) : null
+  const cover = manga.thumbnailUrl && !coverFailed ? assetUrl(manga.thumbnailUrl) : null
 
   // Where the user stopped, which is not always the first unread chapter: a
   // chapter left halfway wins over older ones that were skipped.
@@ -154,10 +156,17 @@ export function MangaDetail(): React.ReactNode {
                   aria-label={t('manga.openCover')}
                   className="block aspect-2/3 w-full cursor-zoom-in overflow-hidden rounded-panel bg-raised shadow-2xl shadow-black/60 ring-1 ring-white/10 transition hover:ring-accent/50"
                 >
-                  <img src={cover} alt="" className="h-full w-full object-cover" />
+                  <img
+                    src={cover}
+                    alt=""
+                    onError={() => setCoverFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
                 </button>
               ) : (
-                <div className="aspect-2/3 overflow-hidden rounded-panel bg-raised shadow-2xl shadow-black/60 ring-1 ring-white/10" />
+                <div className="grid aspect-2/3 place-items-center overflow-hidden rounded-panel bg-gradient-to-b from-raised2/60 to-raised text-txt3/40 shadow-2xl shadow-black/60 ring-1 ring-white/10">
+                  <LibraryIcon className="h-10 w-10" />
+                </div>
               )}
             </div>
 
