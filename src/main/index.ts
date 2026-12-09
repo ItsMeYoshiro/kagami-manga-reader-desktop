@@ -7,6 +7,14 @@ import { IPC, type ServerStatus } from '../shared/types'
 const server = new ServerManager()
 let mainWindow: BrowserWindow | null = null
 
+function isHttpsUrl(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -48,9 +56,11 @@ function createWindow(): void {
   win.on('enter-full-screen', () => win.webContents.send(IPC.windowFullScreenChanged, true))
   win.on('leave-full-screen', () => win.webContents.send(IPC.windowFullScreenChanged, false))
 
-  // External links go to the system browser, never inside the app.
+  // External links go to the system browser, never inside the app. Only
+  // https: is handed over: a link from a source or tracker could otherwise
+  // reach file:, custom protocol handlers and the like through the OS.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (isHttpsUrl(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
 
