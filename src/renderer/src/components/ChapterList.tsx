@@ -42,7 +42,6 @@ type Chapter = NonNullable<MangaDetailQuery['manga']>['chapters']['nodes'][numbe
 export type ChapterUpdateOutcome =
   | null
   | { kind: 'upToDate' }
-  | { kind: 'stopped' }
   | { kind: 'added'; count: number }
 
 export function ChapterList({
@@ -55,7 +54,6 @@ export function ChapterList({
   lastFetchedAt = null,
   updateOutcome = null,
   onUpdate,
-  onStopUpdate,
   onRetry,
 }: {
   mangaId: number
@@ -67,7 +65,6 @@ export function ChapterList({
   lastFetchedAt?: string | null
   updateOutcome?: ChapterUpdateOutcome
   onUpdate?: () => void
-  onStopUpdate?: () => void
   onRetry?: () => void
 }): React.ReactNode {
   const qc = useQueryClient()
@@ -311,17 +308,10 @@ export function ChapterList({
           </h2>
           {onUpdate ? (
             fetching ? (
-              <>
-                <span className="inline-flex items-center gap-1.5 text-xs text-txt3">
-                  <RefreshIcon className="h-3.5 w-3.5 animate-spin" />
-                  {t('manga.fetching')}
-                </span>
-                {onStopUpdate ? (
-                  <Button tone="danger" small onClick={onStopUpdate}>
-                    {t('library.stop')}
-                  </Button>
-                ) : null}
-              </>
+              <span className="inline-flex items-center gap-1.5 text-xs text-txt3">
+                <RefreshIcon className="h-3.5 w-3.5 animate-spin" />
+                {t('manga.fetching')}
+              </span>
             ) : (
               <>
                 <Button tone="ghost" small onClick={onUpdate} disabled={!canUpdate}>
@@ -334,8 +324,6 @@ export function ChapterList({
                   </span>
                 ) : updateOutcome?.kind === 'upToDate' ? (
                   <span className="text-xs text-txt3">{t('manga.update.upToDate')}</span>
-                ) : updateOutcome?.kind === 'stopped' ? (
-                  <span className="text-xs text-txt3">{t('manga.update.stopped')}</span>
                 ) : lastFetchedAt ? (
                   <span className="tnum text-xs text-txt3">
                     {t('library.updatedAt', { date: formatDateTime(lastFetchedAt) })}

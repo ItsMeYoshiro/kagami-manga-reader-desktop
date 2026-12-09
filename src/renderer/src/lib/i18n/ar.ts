@@ -154,7 +154,6 @@ export const ar: Dictionary = {
   'manga.chapters_many': '{n} فصلًا',
   'manga.fetching': 'جارٍ جلب المحتوى من المصدر…',
   'manga.update.upToDate': 'محدّث بالكامل',
-  'manga.update.stopped': 'تم إيقاف التحديث',
   'manga.update.added_one': '+{n} فصل جديد',
   'manga.update.added_other': '+{n} فصول جديدة',
   'manga.update.added_zero': '+{n} فصول جديدة',
