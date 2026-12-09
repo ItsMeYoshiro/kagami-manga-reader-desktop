@@ -40,7 +40,7 @@ export const ar: Dictionary = {
   'library.nothingUpdated.excluded_other': 'لم يُحدّث شيء: استُبعد {n} عنوانًا بسبب عوامل التصفية. عدّل الفلاتر.',
   'library.nothingUpdated.none': 'لم يُحدّث شيء: لا توجد عناوين تطابق عوامل التصفية. عدّل الفلاتر.',
   'library.missingSources.named':
-    'مصادر مفقودة من النسخة الاحتياطية: {names}. ثبّت إضافاتها لتحديث هذه العناوين.',
+    'تستخدم بعض عناوين المكتبة مصادر غير مثبّتة: {names}.',
   'library.missingSources.more_one': '+{n} مصدر آخر',
   'library.missingSources.more_other': '+{n} مصادر أخرى',
   'library.missingSources.more_zero': '+{n} مصادر أخرى',

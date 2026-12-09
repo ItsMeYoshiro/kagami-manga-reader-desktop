@@ -50,7 +50,7 @@ export const en: Dictionary = {
   'library.nothingUpdated.none':
     'Nothing was updated: no title matched the filters. Adjust them under Filters.',
   'library.missingSources.named':
-    'Missing sources from backup: {names}. Install their extensions to update these titles.',
+    'Some library titles use sources that are not installed: {names}.',
   'library.missingSources.more_one': '+{n} other source',
   'library.missingSources.more_other': '+{n} other sources',
   'library.missingSources.unnamed_one': '{titles} titles use {n} uninstalled source.',
