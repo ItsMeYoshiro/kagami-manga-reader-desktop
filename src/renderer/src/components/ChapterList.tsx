@@ -5,6 +5,7 @@ import { request } from '@/lib/gql/client'
 import { chapterLabel, errorMessage, formatDate } from '@/lib/format'
 import { useDownloads } from '@/lib/downloads/DownloadsProvider'
 import {
+  chaptersBelowToToggleRead,
   partitionSelection,
   toggleSelectionRange,
 } from '@/lib/downloads/batch'
@@ -22,6 +23,7 @@ import { useChapterView } from '@/lib/chapters/viewStore'
 import { ChapterViewMenu } from '@/components/ChapterViewMenu'
 import { Button, ErrorNote, IconButton } from '@/components/ui'
 import {
+  CheckDownIcon,
   CheckIcon,
   CloseIcon,
   DownloadIcon,
@@ -30,12 +32,19 @@ import {
 } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { syncTrackProgress } from '@/lib/trackers/sync'
-import { UPDATE_CHAPTER_MUTATION } from '@/lib/gql/operations/manga'
+import {
+  UPDATE_CHAPTER_MUTATION,
+  UPDATE_CHAPTERS_READ_MUTATION,
+} from '@/lib/gql/operations/manga'
 import {
   DELETE_DOWNLOADS_MUTATION,
   ENQUEUE_DOWNLOADS_MUTATION,
 } from '@/lib/gql/operations/downloads'
-import type { MangaDetailQuery, UpdateChapterMutation } from '@/lib/gql/generated/graphql'
+import type {
+  MangaDetailQuery,
+  UpdateChapterMutation,
+  UpdateChaptersReadMutation,
+} from '@/lib/gql/generated/graphql'
 
 type Chapter = NonNullable<MangaDetailQuery['manga']>['chapters']['nodes'][number]
 
@@ -78,6 +87,13 @@ export function ChapterList({
       }
       return next
     })
+  }
+
+  const enterSelect = (id: number): void => {
+    setMenuOpen(false)
+    setSelecting(true)
+    setSelected(new Set([id]))
+    anchorId.current = id
   }
 
   const exitSelect = (): void => {
@@ -131,6 +147,16 @@ export function ChapterList({
       if (vars.isRead) syncTrackProgress(mangaId, qc)
     },
   })
+  const bulkSetRead = useMutation({
+    mutationFn: (vars: { ids: number[]; isRead: boolean }) =>
+      request<UpdateChaptersReadMutation>(UPDATE_CHAPTERS_READ_MUTATION, vars),
+    onMutate: (vars) => markPending(vars.ids, true),
+    onSuccess: (_data, vars) => {
+      invalidate()
+      if (vars.isRead) syncTrackProgress(mangaId, qc)
+    },
+    onSettled: (_data, _err, vars) => markPending(vars.ids, false),
+  })
 
   // The queue itself arrives over the subscription; these mutations only push
   // it and reconcile against the server snapshot so a dropped event never
@@ -182,20 +208,33 @@ export function ChapterList({
     () => partitionSelection(visibleChapters, selected, queuedIds),
     [visibleChapters, selected, queuedIds],
   )
+  const belowToggle = useMemo(
+    () => (selecting ? chaptersBelowToToggleRead(visibleChapters, selected) : null),
+    [selecting, visibleChapters, selected],
+  )
 
   const toggleSelected = (id: number, shiftKey: boolean): void => {
-    setSelected((prev) => toggleSelectionRange(visibleIds, prev, anchorId.current, id, shiftKey))
+    // Capture the previous anchor synchronously before queueing the state
+    // updater: React runs the updater asynchronously, so mutating `anchorId`
+    // before reading it collapsed every Shift-click into a single-row toggle.
+    const previousAnchor = anchorId.current
     anchorId.current = id
+    setSelected((prev) => toggleSelectionRange(visibleIds, prev, previousAnchor, id, shiftKey))
   }
 
   const bulkBusy =
-    download.isPending || cancel.isPending || retry.isPending || deleteDownload.isPending
-  const actionError = download.error ?? cancel.error ?? retry.error ?? deleteDownload.error
+    download.isPending ||
+    cancel.isPending ||
+    retry.isPending ||
+    deleteDownload.isPending ||
+    bulkSetRead.isPending
+  const actionError =
+    download.error ?? cancel.error ?? retry.error ?? deleteDownload.error ?? bulkSetRead.error
 
   return (
     <>
       {selecting ? (
-        <div className="flex flex-wrap items-center gap-2 px-6 py-3">
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line/60 bg-bg/95 px-6 py-3 backdrop-blur-xs">
           <span className="tnum text-[13px] font-medium text-txt">
             {tp('chapters.bulk.selected', selected.size)}
           </span>
@@ -232,6 +271,59 @@ export function ChapterList({
           ) : null}
 
           <div className="flex-1" />
+
+          {selection.toMarkRead.length > 0 ? (
+            <Button
+              tone="neutral"
+              small
+              disabled={bulkBusy}
+              onClick={() =>
+                bulkSetRead.mutate(
+                  { ids: selection.toMarkRead, isRead: true },
+                  { onSuccess: exitSelect },
+                )
+              }
+            >
+              <CheckIcon className="h-4 w-4" />
+              <span className="tnum">
+                {t('chapters.bulk.markRead', { n: selection.toMarkRead.length })}
+              </span>
+            </Button>
+          ) : null}
+
+          {selection.toMarkUnread.length > 0 ? (
+            <Button
+              tone="neutral"
+              small
+              disabled={bulkBusy}
+              onClick={() =>
+                bulkSetRead.mutate(
+                  { ids: selection.toMarkUnread, isRead: false },
+                  { onSuccess: exitSelect },
+                )
+              }
+            >
+              <span className="tnum">
+                {t('chapters.bulk.markUnread', { n: selection.toMarkUnread.length })}
+              </span>
+            </Button>
+          ) : null}
+
+          {belowToggle ? (
+            <Button
+              tone="neutral"
+              small
+              disabled={bulkBusy}
+              onClick={() => bulkSetRead.mutate(belowToggle, { onSuccess: exitSelect })}
+            >
+              <CheckDownIcon className="h-4 w-4" />
+              <span className="tnum">
+                {belowToggle.isRead
+                  ? t('chapters.bulk.markBelowRead', { n: belowToggle.ids.length })
+                  : t('chapters.bulk.markBelowUnread', { n: belowToggle.ids.length })}
+              </span>
+            </Button>
+          ) : null}
 
           <Button
             tone="primary"
@@ -447,7 +539,7 @@ export function ChapterList({
           </button>
         </p>
       ) : (
-        <ul className="pb-6">
+        <ul className={`pb-6 ${selecting ? 'select-none' : ''}`}>
           {visibleChapters.map((c) => {
             const queued = byChapter.get(c.id)
             const isSelected = selecting && selected.has(c.id)
@@ -456,18 +548,27 @@ export function ChapterList({
             return (
               <li
                 key={c.id}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  if (!selecting) enterSelect(c.id)
+                  else toggleSelected(c.id, e.shiftKey)
+                }}
                 className={`group flex items-center gap-2 pe-4 transition ${
                   isSelected ? 'bg-accent/8 hover:bg-accent/12' : 'hover:bg-raised/70'
                 }`}
               >
                 <button
-                  onClick={(e) =>
-                    selecting
-                      ? toggleSelected(c.id, e.shiftKey)
-                      : navigate(`/manga/${mangaId}/chapter/${c.id}`, {
-                          state: { fromManga: true },
-                        })
-                  }
+                  onMouseDown={(e) => {
+                    if (e.shiftKey) e.preventDefault()
+                  }}
+                  onClick={(e) => {
+                    if (selecting) toggleSelected(c.id, e.shiftKey)
+                    else if (e.shiftKey) enterSelect(c.id)
+                    else
+                      navigate(`/manga/${mangaId}/chapter/${c.id}`, {
+                        state: { fromManga: true },
+                      })
+                  }}
                   role={selecting ? 'checkbox' : undefined}
                   aria-checked={selecting ? isSelected : undefined}
                   className="flex min-w-0 flex-1 items-center gap-3 py-2.5 ps-6 text-start"
