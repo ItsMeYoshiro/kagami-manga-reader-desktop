@@ -32,11 +32,34 @@ test('estimateNextChapter returns null for non-ongoing, sparse, or stalled serie
   assert.equal(estimateNextChapter(weekly, 'COMPLETED', NOW), null)
   assert.equal(estimateNextChapter(weekly.slice(0, 2), 'ONGOING', NOW), null)
 
-  // Stalled well past 2.5x weekly cadence (30 days since last drop).
+  // Stalled well past cadence (30 days since last drop).
   const stalled = [
     { uploadDate: String(NOW - 30 * DAY) },
     { uploadDate: String(NOW - 37 * DAY) },
     { uploadDate: String(NOW - 44 * DAY) },
   ]
   assert.equal(estimateNextChapter(stalled, 'ONGOING', NOW), null)
+})
+
+test('estimateNextChapter keeps due-soon within a short overdue grace window and hides once meaningfully late', () => {
+  // Weekly cadence (7d): maxOverdueDays = 1 -> due soon on expected day (0) and 1 day late (-1),
+  // hidden at 2+ days late (9+ days since latest chapter).
+  const weeklyAt = (daysSinceLatest) => [
+    { uploadDate: String(NOW - daysSinceLatest * DAY) },
+    { uploadDate: String(NOW - (daysSinceLatest + 7) * DAY) },
+    { uploadDate: String(NOW - (daysSinceLatest + 14) * DAY) },
+  ]
+  assert.equal(estimateNextChapter(weeklyAt(7), 'ONGOING', NOW)?.daysUntil, 0)
+  assert.equal(estimateNextChapter(weeklyAt(8), 'ONGOING', NOW)?.daysUntil, -1)
+  assert.equal(estimateNextChapter(weeklyAt(9), 'ONGOING', NOW), null)
+  assert.equal(estimateNextChapter(weeklyAt(16), 'ONGOING', NOW), null)
+
+  // Monthly cadence (30d): maxOverdueDays = 4 -> due soon through 4 days late, hidden at 5+ days late.
+  const monthlyAt = (daysSinceLatest) => [
+    { uploadDate: String(NOW - daysSinceLatest * DAY) },
+    { uploadDate: String(NOW - (daysSinceLatest + 30) * DAY) },
+    { uploadDate: String(NOW - (daysSinceLatest + 60) * DAY) },
+  ]
+  assert.equal(estimateNextChapter(monthlyAt(34), 'ONGOING', NOW)?.daysUntil, -4)
+  assert.equal(estimateNextChapter(monthlyAt(35), 'ONGOING', NOW), null)
 })
