@@ -18,6 +18,7 @@ import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
 import { UpdateFilters } from '@/components/UpdateFilters'
+import { MissingSourcesBanner } from '@/components/MissingSourcesBanner'
 import {
   Button,
   Chip,
@@ -212,6 +213,9 @@ export function Library(): React.ReactNode {
               <FilterChip active={!stacked && category === null} onClick={() => pick(null)}>
                 {t('categories.all')} <span className="tnum opacity-75">({items.length})</span>
               </FilterChip>
+              {/* Separate Kagami's unfiltered view from user categories: a Mihon
+                  backup may carry a custom category also named "All". */}
+              <span className="h-4 w-px shrink-0 bg-line" aria-hidden="true" />
               {categories.map((c) => (
                 <FilterChip
                   key={c.id}
@@ -345,6 +349,8 @@ export function Library(): React.ReactNode {
           </div>
         </div>
       ) : null}
+
+      <MissingSourcesBanner />
 
       {nothingUpdated ? (
         <p className="shrink-0 bg-warn/10 px-6 py-2.5 text-xs text-warn">

@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
-import { useSources } from '@/lib/queries'
+import { useExtensions, useSources } from '@/lib/queries'
 import { compareText, languageName } from '@/lib/intl'
 import { useLanguage } from '@/lib/i18n'
 import { useRepository } from '@/lib/extensions/RepositoryProvider'
+import { useMissingSources } from '@/lib/backup/useMissingSources'
 import { ExtensionRow, type ExtensionAction, type Source } from '@/components/ExtensionRow'
+import { MissingSourcesPanel } from '@/components/MissingSourcesPanel'
 import { RepositoryManager } from '@/components/RepositoryManager'
 import {
   Button,
@@ -22,17 +24,15 @@ import {
 import { RefreshIcon } from '@/components/ui/Icons'
 import { errorMessage } from '@/lib/format'
 import {
-  EXTENSIONS_QUERY,
   FETCH_EXTENSIONS_MUTATION,
   UPDATE_EXTENSION_MUTATION,
 } from '@/lib/gql/operations/extensions'
 import type {
-  ExtensionsQuery,
   FetchExtensionsMutation,
   UpdateExtensionMutation,
 } from '@/lib/gql/generated/graphql'
 
-type Tab = 'installed' | 'updates' | 'all'
+type Tab = 'installed' | 'updates' | 'all' | 'missing'
 
 /**
  * The catalog holds ~1400 extensions. Rendering all of them jams scrolling and
@@ -44,21 +44,33 @@ const RENDER_CAP = 120
 export function Extensions(): React.ReactNode {
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const repository = useRepository()
   const { t, language: uiLanguage } = useLanguage()
-  const [tab, setTab] = useState<Tab>('installed')
+  const requestedTab = params.get('tab')
+  const [tab, setTab] = useState<Tab>(
+    requestedTab === 'missing' || requestedTab === 'updates' || requestedTab === 'all'
+      ? requestedTab
+      : 'installed',
+  )
   const [search, setSearch] = useState('')
   // Empty, not 'all': "all" is a real language code in Suwayomi -- 126 of the
   // 1377 extensions use it, MangaDex among them -- so a sentinel of that name
   // would shadow them and make them impossible to filter for.
   const [language, setLanguage] = useState('')
 
-  const list = useQuery({
-    queryKey: ['extensions'],
-    queryFn: () => request<ExtensionsQuery>(EXTENSIONS_QUERY),
-  })
+  useEffect(() => {
+    if (requestedTab === 'missing') setTab('missing')
+  }, [requestedTab])
 
+  const selectTab = (next: Tab): void => {
+    setTab(next)
+    setParams(next === 'missing' ? { tab: 'missing' } : {}, { replace: true })
+  }
+
+  const list = useExtensions()
   const sources = useSources()
+  const { groups: missingGroups, exactMatchById } = useMissingSources()
 
   // An installed extension becomes one or more sources, and it is the source —
   // not the extension — that has a catalog. This index is what lets the catalog
@@ -104,8 +116,10 @@ export function Extensions(): React.ReactNode {
     onSettled: () => {
       setBusyPkg(null)
       void qc.invalidateQueries({ queryKey: ['extensions'] })
-      // Installing or removing an extension changes Browse's source list.
+      // Installing or removing an extension changes Browse's source list and
+      // which imported library titles have an installed source.
       void qc.invalidateQueries({ queryKey: ['sources'] })
+      void qc.invalidateQueries({ queryKey: ['library'] })
     },
   })
 
@@ -168,6 +182,9 @@ export function Extensions(): React.ReactNode {
     { id: 'installed', label: t('ext.tab.installed', { n: counts.installed }) },
     { id: 'updates', label: t('ext.tab.updates', { n: counts.updates }) },
     { id: 'all', label: t('ext.tab.available', { n: counts.all }) },
+    ...(missingGroups.length > 0 || tab === 'missing'
+      ? [{ id: 'missing' as const, label: t('ext.tab.missing', { n: missingGroups.length }) }]
+      : []),
   ]
 
   return (
@@ -204,7 +221,7 @@ export function Extensions(): React.ReactNode {
 
       <div className="flex shrink-0 gap-2 bg-surface px-6 pb-3">
         {TABS.map((item) => (
-          <FilterChip key={item.id} active={tab === item.id} onClick={() => setTab(item.id)}>
+          <FilterChip key={item.id} active={tab === item.id} onClick={() => selectTab(item.id)}>
             {item.label}
           </FilterChip>
         ))}
@@ -238,6 +255,23 @@ export function Extensions(): React.ReactNode {
           </p>
         ) : list.error ? (
           <ErrorNote>{(list.error as Error).message}</ErrorNote>
+        ) : tab === 'missing' ? (
+          <MissingSourcesPanel
+            groups={missingGroups}
+            extensions={all}
+            exactMatchById={exactMatchById}
+            sourcesByPackage={sourcesByPackage}
+            expandedPkg={expandedPkg}
+            busyPkg={busyPkg}
+            onOpenCatalog={openCatalog}
+            onOpenSource={openSource}
+            onRun={run}
+            onSearchAvailable={(term) => {
+              setSearch(term)
+              setLanguage('')
+              selectTab('all')
+            }}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             title={all.length === 0 ? t('ext.empty.none') : t('ext.empty.filtered')}

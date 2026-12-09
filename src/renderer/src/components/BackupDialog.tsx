@@ -5,6 +5,11 @@ import { RESTORE_STATUS_QUERY } from '@/lib/gql/operations/backup'
 import { BackupRestoreState, type RestoreStatusQuery } from '@/lib/gql/generated/graphql'
 import { exportBackup, restoreBackup, validateBackup } from '@/lib/backup/client'
 import { isSupportedBackupFile } from '@/lib/backup/validation'
+import {
+  recordKnownSourceNames,
+  recordMissingSources,
+} from '@/lib/backup/missingSourcesStore'
+import { useLibrary } from '@/lib/queries'
 import { Button } from '@/components/ui'
 import { errorMessage } from '@/lib/format'
 import { useT } from '@/lib/i18n'
@@ -22,6 +27,7 @@ const FINISHED = [BackupRestoreState.Success, BackupRestoreState.Failure]
 export function BackupDialog({ open, onClose }: { open: boolean; onClose: () => void }): React.ReactNode {
   const t = useT()
   const qc = useQueryClient()
+  const library = useLibrary()
   const dialog = useRef<HTMLDialogElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [restoreId, setRestoreId] = useState('')
@@ -35,7 +41,19 @@ export function BackupDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   const exporting = useMutation({ mutationFn: exportBackup })
 
-  const check = useMutation({ mutationFn: validateBackup })
+  const check = useMutation({
+    mutationFn: validateBackup,
+    onSuccess: (data) => {
+      const missing = data.validateBackup.missingSources
+      if (missing.length === 0) return
+      const libraryMissingIds = new Set(
+        (library.data?.mangas.nodes ?? [])
+          .filter((m) => m.source === null && m.sourceId !== '0')
+          .map((m) => m.sourceId),
+      )
+      recordKnownSourceNames(missing, libraryMissingIds)
+    },
+  })
 
   const restore = useMutation({
     mutationFn: restoreBackup,
@@ -52,11 +70,18 @@ export function BackupDialog({ open, onClose }: { open: boolean; onClose: () => 
   const state = status.data?.restoreStatus?.state
   const running = restore.isPending || (restoreId !== '' && !FINISHED.includes(state as BackupRestoreState))
 
+  const recordedFor = useRef('')
+
   useEffect(() => {
     if (state !== BackupRestoreState.Success) return
+    if (restoreId !== '' && recordedFor.current !== restoreId) {
+      recordedFor.current = restoreId
+      const missing = check.data?.validateBackup.missingSources ?? []
+      if (missing.length > 0) recordMissingSources(missing)
+    }
     // A restore can touch nearly everything on screen.
     void qc.invalidateQueries()
-  }, [state, qc])
+  }, [state, restoreId, check.data, qc])
 
   const choose = (next: File | null): void => {
     setFile(next)
@@ -74,6 +99,9 @@ export function BackupDialog({ open, onClose }: { open: boolean; onClose: () => 
     <dialog
       ref={dialog}
       onClose={onClose}
+      onCancel={(e) => {
+        if (running) e.preventDefault()
+      }}
       // Clicks on the backdrop land on the dialog element itself.
       onClick={(e) => {
         if (e.target === e.currentTarget && !running) onClose()

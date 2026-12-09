@@ -49,6 +49,13 @@ export const ptBR = {
     'Nada foi atualizado: {n} mangás foram excluídos pelos filtros. Ajuste em Filtros.',
   'library.nothingUpdated.none':
     'Nada foi atualizado: nenhum mangá se qualificou pelos filtros. Ajuste em Filtros.',
+  'library.missingSources.named':
+    'Fontes faltando do backup: {names}. Instale as extensões para atualizar esses títulos.',
+  'library.missingSources.more_one': '+{n} outra fonte',
+  'library.missingSources.more_other': '+{n} outras fontes',
+  'library.missingSources.unnamed_one': '{titles} títulos usam {n} fonte não instalada.',
+  'library.missingSources.unnamed_other': '{titles} títulos usam {n} fontes não instaladas.',
+  'library.missingSources.dismiss': 'Dispensar',
   'library.search.placeholder': 'Buscar na biblioteca…',
   'library.search.clear': 'Limpar busca',
   'library.search.emptyTitle': 'Nenhum título encontrado',
@@ -230,6 +237,16 @@ export const ptBR = {
   'ext.tab.installed': 'Instaladas ({n})',
   'ext.tab.updates': 'Atualizações ({n})',
   'ext.tab.available': 'Disponíveis ({n})',
+  'ext.tab.missing': 'Faltando ({n})',
+  'ext.missing.unknownSource': 'Fonte desconhecida ({id})',
+  'ext.missing.search': 'Buscar disponíveis',
+  'ext.missing.entries_one': 'Ver {n} título afetado',
+  'ext.missing.entries_other': 'Ver {n} títulos afetados',
+  'ext.missing.noMatch':
+    'Nenhuma extensão correspondente nos repositórios — a fonte pode ter saído do ar ou mudado de nome; abra um título acima para migrá-lo.',
+  'ext.missing.unnamedHint':
+    'Nome da fonte indisponível — selecione o backup em Preferências para identificá-la pelo nome (sem precisar restaurar), ou abra um título acima para migrá-lo.',
+  'ext.missing.allInstalled': 'Todas as fontes da biblioteca estão instaladas.',
   'ext.actionError': 'Não deu para concluir isso em {name}. {error}',
   'ext.actionRefused':
     'O servidor recusou sem dizer por quê — o download pode ter falhado, ou a extensão pode ter saído do repositório.',
