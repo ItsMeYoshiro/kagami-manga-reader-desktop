@@ -3,9 +3,11 @@ import { request } from '@/lib/gql/client'
 import { LIBRARY_QUERY } from '@/lib/gql/operations/library'
 import { SOURCES_QUERY } from '@/lib/gql/operations/sources'
 import { CATEGORIES_QUERY } from '@/lib/gql/operations/categories'
+import { EXTENSIONS_QUERY } from '@/lib/gql/operations/extensions'
 import { TRACKERS_QUERY } from '@/lib/gql/operations/trackers'
 import type {
   CategoriesQuery,
+  ExtensionsQuery,
   LibraryQuery,
   SourcesQuery,
   TrackersQuery,
@@ -67,5 +69,14 @@ export function useTrackers(): UseQueryResult<TrackersQuery['trackers']['nodes']
     queryKey: ['trackers'],
     queryFn: () => request<TrackersQuery>(TRACKERS_QUERY),
     select: (data) => data.trackers.nodes,
+  })
+}
+
+/** Extension catalog from the registered repositories. */
+export function useExtensions(enabled = true): UseQueryResult<ExtensionsQuery> {
+  return useQuery({
+    queryKey: ['extensions'],
+    queryFn: () => request<ExtensionsQuery>(EXTENSIONS_QUERY),
+    enabled,
   })
 }

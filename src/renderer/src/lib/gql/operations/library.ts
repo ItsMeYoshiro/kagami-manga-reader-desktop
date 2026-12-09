@@ -11,7 +11,9 @@ export const LIBRARY_QUERY = gql`
         status
         unreadCount
         downloadCount
+        sourceId
         source {
+          id
           displayName
           lang
         }
