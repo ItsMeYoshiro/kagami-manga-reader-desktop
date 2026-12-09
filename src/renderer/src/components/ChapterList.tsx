@@ -5,7 +5,7 @@ import { request } from '@/lib/gql/client'
 import { chapterLabel, errorMessage, formatDate } from '@/lib/format'
 import { useDownloads } from '@/lib/downloads/DownloadsProvider'
 import {
-  chaptersBelowToToggleRead,
+  chaptersPreviousToToggleRead,
   partitionSelection,
   toggleSelectionRange,
 } from '@/lib/downloads/batch'
@@ -208,8 +208,8 @@ export function ChapterList({
     () => partitionSelection(visibleChapters, selected, queuedIds),
     [visibleChapters, selected, queuedIds],
   )
-  const belowToggle = useMemo(
-    () => (selecting ? chaptersBelowToToggleRead(visibleChapters, selected) : null),
+  const previousToggle = useMemo(
+    () => (selecting ? chaptersPreviousToToggleRead(visibleChapters, selected) : null),
     [selecting, visibleChapters, selected],
   )
 
@@ -309,18 +309,18 @@ export function ChapterList({
             </Button>
           ) : null}
 
-          {belowToggle ? (
+          {previousToggle ? (
             <Button
               tone="neutral"
               small
               disabled={bulkBusy}
-              onClick={() => bulkSetRead.mutate(belowToggle, { onSuccess: exitSelect })}
+              onClick={() => bulkSetRead.mutate(previousToggle, { onSuccess: exitSelect })}
             >
               <CheckDownIcon className="h-4 w-4" />
               <span className="tnum">
-                {belowToggle.isRead
-                  ? t('chapters.bulk.markBelowRead', { n: belowToggle.ids.length })
-                  : t('chapters.bulk.markBelowUnread', { n: belowToggle.ids.length })}
+                {previousToggle.isRead
+                  ? t('chapters.bulk.markPreviousRead', { n: previousToggle.ids.length })
+                  : t('chapters.bulk.markPreviousUnread', { n: previousToggle.ids.length })}
               </span>
             </Button>
           ) : null}

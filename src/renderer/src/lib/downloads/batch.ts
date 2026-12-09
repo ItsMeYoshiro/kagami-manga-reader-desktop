@@ -25,7 +25,7 @@ export interface SelectionPartition {
   toMarkUnread: number[]
 }
 
-export interface BelowReadToggle {
+export interface PreviousReadToggle {
   /** Target `isRead` value to apply to every ID in `ids`. */
   isRead: boolean
   ids: number[]
@@ -101,29 +101,33 @@ export function partitionSelection(
 }
 
 /**
- * Computes the chapters affected by "mark this and below as read / unread"
- * when exactly one chapter is selected in the current display order.
+ * Computes the chapters affected by "mark this and previous as read / unread"
+ * when exactly one chapter is selected.
  *
- * Collects the selected chapter and every chapter below it whose read state
- * differs from the target, skipping rows already in that state so nothing is
- * flipped backwards. Returns `null` when zero or multiple chapters are
- * selected, or when no chapter below the selected one would change.
+ * Follows `sourceOrder` rather than the list's current sort direction so an
+ * ascending or name-sorted view never marks newer chapters read (and never
+ * pushes future progress to trackers). Collects the selected chapter and every
+ * earlier chapter (`sourceOrder <= pivot.sourceOrder`) whose read state differs
+ * from the target, skipping rows already in that state. Returns `null` when
+ * zero or multiple chapters are selected, or when no earlier chapter would
+ * change.
  */
-export function chaptersBelowToToggleRead(
-  chapters: readonly Pick<DownloadableChapter, 'id' | 'isRead'>[],
+export function chaptersPreviousToToggleRead(
+  chapters: readonly { id: number; isRead: boolean; sourceOrder: number }[],
   selectedIds: ReadonlySet<number>,
-): BelowReadToggle | null {
+): PreviousReadToggle | null {
   if (selectedIds.size !== 1) return null
   const [pivotId] = selectedIds
-  const start = chapters.findIndex((c) => c.id === pivotId)
-  if (start === -1) return null
+  const pivot = chapters.find((c) => c.id === pivotId)
+  if (!pivot) return null
 
-  const targetRead = !chapters[start].isRead
+  const targetRead = !pivot.isRead
   const ids: number[] = []
 
-  for (let i = start; i < chapters.length; i++) {
-    const ch = chapters[i]
-    if (ch.isRead !== targetRead) ids.push(ch.id)
+  for (const ch of chapters) {
+    if (ch.sourceOrder <= pivot.sourceOrder && ch.isRead !== targetRead) {
+      ids.push(ch.id)
+    }
   }
 
   return ids.length > 1 ? { isRead: targetRead, ids } : null
