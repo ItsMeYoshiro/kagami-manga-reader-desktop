@@ -23,6 +23,7 @@ export const VALIDATE_BACKUP_QUERY = gql`
   query ValidateBackup($backup: Upload!) {
     validateBackup(input: { backup: $backup }) {
       missingSources {
+        id
         name
       }
       missingTrackers {
