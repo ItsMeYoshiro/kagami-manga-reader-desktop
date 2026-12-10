@@ -22,6 +22,7 @@ import { useChapterView } from '@/lib/chapters/viewStore'
 import { ChapterViewMenu } from '@/components/ChapterViewMenu'
 import { Button, ErrorNote, IconButton } from '@/components/ui'
 import {
+  BookmarkIcon,
   CheckIcon,
   CloseIcon,
   DownloadIcon,
@@ -121,6 +122,7 @@ export function ChapterList({
   const invalidate = (): void => {
     void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
     void qc.invalidateQueries({ queryKey: ['library'] })
+    void qc.invalidateQueries({ queryKey: ['bookmarks'] })
   }
 
   const toggleRead = useMutation({
@@ -130,6 +132,13 @@ export function ChapterList({
       invalidate()
       if (vars.isRead) syncTrackProgress(mangaId, qc)
     },
+  })
+  const toggleBookmark = useMutation({
+    mutationFn: (vars: { id: number; isBookmarked: boolean }) =>
+      request<UpdateChapterMutation>(UPDATE_CHAPTER_MUTATION, vars),
+    onMutate: (vars) => markPending([vars.id], true),
+    onSuccess: invalidate,
+    onSettled: (_data, _err, vars) => markPending([vars.id], false),
   })
 
   // The queue itself arrives over the subscription; these mutations only push
@@ -599,6 +608,17 @@ export function ChapterList({
                         <DownloadIcon />
                       </IconButton>
                     )}
+
+                    <IconButton
+                      label={c.isBookmarked ? t('chapters.unbookmark') : t('chapters.bookmark')}
+                      onClick={() =>
+                        toggleBookmark.mutate({ id: c.id, isBookmarked: !c.isBookmarked })
+                      }
+                      disabled={rowBusy}
+                      className={c.isBookmarked ? 'text-accent' : ''}
+                    >
+                      <BookmarkIcon filled={c.isBookmarked} />
+                    </IconButton>
 
                     <IconButton
                       label={c.isRead ? t('chapters.markUnread') : t('chapters.markRead')}

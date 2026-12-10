@@ -7,13 +7,14 @@
 
 export type TriState = 'off' | 'include' | 'exclude'
 
-export type LibraryFilterKey = 'completed' | 'started' | 'downloaded' | 'unread'
+export type LibraryFilterKey = 'completed' | 'started' | 'downloaded' | 'unread' | 'bookmarked'
 
 export interface LibraryFilters {
   completed: TriState
   started: TriState
   downloaded: TriState
   unread: TriState
+  bookmarked: TriState
 }
 
 export type SortField = 'dateAdded' | 'totalChapters' | 'unread' | 'name'
@@ -52,6 +53,7 @@ export interface LibraryEntry {
   status: string
   unreadCount: number
   downloadCount: number
+  bookmarkCount?: number
   chapters: { totalCount: number }
   lastReadChapter: {
     isRead: boolean
@@ -65,6 +67,7 @@ export const DEFAULT_FILTERS: LibraryFilters = {
   started: 'off',
   downloaded: 'off',
   unread: 'off',
+  bookmarked: 'off',
 }
 
 export const DEFAULT_SORT: LibrarySort = {
@@ -96,6 +99,7 @@ export const FILTER_KEYS: readonly LibraryFilterKey[] = [
   'started',
   'downloaded',
   'unread',
+  'bookmarked',
 ]
 
 export const SORT_FIELDS: readonly SortField[] = [
@@ -173,7 +177,8 @@ export function matchesLibraryFilters(m: LibraryEntry, filters: LibraryFilters):
     matchesTriState(isTitleCompleted(m), filters.completed) &&
     matchesTriState(isTitleStarted(m), filters.started) &&
     matchesTriState(m.downloadCount > 0, filters.downloaded) &&
-    matchesTriState(m.unreadCount > 0, filters.unread)
+    matchesTriState(m.unreadCount > 0, filters.unread) &&
+    matchesTriState((m.bookmarkCount ?? 0) > 0, filters.bookmarked)
   )
 }
 
@@ -266,6 +271,7 @@ export function sanitizeLibraryViewState(raw: unknown): LibraryViewState {
       started: pickTri(f.started),
       downloaded: pickTri(f.downloaded),
       unread: pickTri(f.unread),
+      bookmarked: pickTri(f.bookmarked),
     },
     sort: {
       field:

@@ -3773,7 +3773,7 @@ export type UpdateExtensionMutation = { updateExtension: { extension: { pkgName:
 export type LibraryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type LibraryQuery = { mangas: { nodes: Array<{ id: number, title: string, thumbnailUrl: string | null, inLibraryAt: string, status: MangaStatus, unreadCount: number, downloadCount: number, sourceId: string, source: { id: string, displayName: string, lang: string } | null, categories: { nodes: Array<{ id: number }> }, chapters: { totalCount: number }, lastReadChapter: { id: number, name: string, isRead: boolean, lastPageRead: number, lastReadAt: string } | null }> } };
+export type LibraryQuery = { mangas: { nodes: Array<{ id: number, title: string, thumbnailUrl: string | null, inLibraryAt: string, status: MangaStatus, unreadCount: number, downloadCount: number, bookmarkCount: number, sourceId: string, source: { id: string, displayName: string, lang: string } | null, categories: { nodes: Array<{ id: number }> }, chapters: { totalCount: number }, lastReadChapter: { id: number, name: string, isRead: boolean, lastPageRead: number, lastReadAt: string } | null }> } };
 
 export type SetInLibraryMutationVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -3866,7 +3866,7 @@ export type ReaderChapterQueryVariables = Exact<{
 }>;
 
 
-export type ReaderChapterQuery = { chapter: { id: number, name: string, chapterNumber: number, pageCount: number, lastPageRead: number, isRead: boolean, mangaId: number, manga: { id: number, title: string, chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, sourceOrder: number }> } } } };
+export type ReaderChapterQuery = { chapter: { id: number, name: string, chapterNumber: number, pageCount: number, lastPageRead: number, isRead: boolean, isBookmarked: boolean, mangaId: number, manga: { id: number, title: string, chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, sourceOrder: number, isBookmarked: boolean }> } } } };
 
 export type SaveProgressMutationVariables = Exact<{
   id: Scalars['Int']['input'];
@@ -3994,3 +3994,16 @@ export type TrackProgressMutationVariables = Exact<{
 
 
 export type TrackProgressMutation = { trackProgress: { trackRecords: Array<{ id: number, lastChapterRead: number, status: number }> } | null };
+
+export type BookmarkedChaptersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type BookmarkedChaptersQuery = { chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, uploadDate: string, isRead: boolean, isBookmarked: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, sourceOrder: number, manga: { id: number, title: string, thumbnailUrl?: string | null, inLibrary: boolean, source?: { displayName: string } | null } }> } };
+
+export type UpdateChaptersBookmarkMutationVariables = Exact<{
+  ids: Array<Scalars['Int']['input']> | Scalars['Int']['input'];
+  isBookmarked: Scalars['Boolean']['input'];
+}>;
+
+
+export type UpdateChaptersBookmarkMutation = { updateChapters?: { chapters: Array<{ id: number, isBookmarked: boolean }> } | null };

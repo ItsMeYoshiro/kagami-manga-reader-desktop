@@ -11,6 +11,7 @@ export const LIBRARY_QUERY = gql`
         status
         unreadCount
         downloadCount
+        bookmarkCount
         sourceId
         source {
           id

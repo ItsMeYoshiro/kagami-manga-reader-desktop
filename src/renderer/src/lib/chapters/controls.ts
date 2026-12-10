@@ -6,7 +6,7 @@
  */
 
 export type TriFilterState = 'off' | 'include' | 'exclude'
-export type ChapterFilterKey = 'downloaded' | 'unread'
+export type ChapterFilterKey = 'downloaded' | 'unread' | 'bookmarked'
 export type ChapterFilterState = Record<ChapterFilterKey, TriFilterState>
 
 export type ChapterSortField = 'source' | 'chapterNumber' | 'uploadDate' | 'name'
@@ -43,11 +43,13 @@ export interface ChapterItem {
   uploadDate: string
   isRead: boolean
   isDownloaded: boolean
+  isBookmarked?: boolean
 }
 
 export const DEFAULT_CHAPTER_FILTERS: ChapterFilterState = {
   downloaded: 'off',
   unread: 'off',
+  bookmarked: 'off',
 }
 
 export const DEFAULT_CHAPTER_SORT: ChapterSortState = {
@@ -90,6 +92,7 @@ export function activeChapterFilterCount(filters: ChapterFilterState): number {
   let count = 0
   if (filters.downloaded !== 'off') count++
   if (filters.unread !== 'off') count++
+  if (filters.bookmarked !== 'off') count++
   return count
 }
 
@@ -116,7 +119,9 @@ export function filterChapters<T extends ChapterItem>(
   if (activeChapterFilterCount(filters) === 0) return [...chapters]
   return chapters.filter(
     (c) =>
-      matchesTri(c.isDownloaded, filters.downloaded) && matchesTri(!c.isRead, filters.unread),
+      matchesTri(c.isDownloaded, filters.downloaded) &&
+      matchesTri(!c.isRead, filters.unread) &&
+      matchesTri(Boolean(c.isBookmarked), filters.bookmarked),
   )
 }
 

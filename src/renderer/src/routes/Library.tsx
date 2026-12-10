@@ -13,6 +13,7 @@ import {
 import { MangaGrid } from '@/components/MangaGrid'
 import { CategoryRow } from '@/components/CategoryRow'
 import { CategoryManagerDialog } from '@/components/CategoryManagerDialog'
+import { BookmarksDialog } from '@/components/BookmarksDialog'
 import { LibrarySettingsMenu } from '@/components/LibrarySettingsMenu'
 import { formatDateTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
@@ -30,7 +31,7 @@ import {
   SearchField,
   TopBar,
 } from '@/components/ui'
-import { CloseIcon, RefreshIcon, SearchIcon } from '@/components/ui/Icons'
+import { BookmarkIcon, CloseIcon, RefreshIcon, SearchIcon } from '@/components/ui/Icons'
 import {
   STOP_UPDATE_MUTATION,
   UPDATE_LIBRARY_MUTATION,
@@ -60,6 +61,7 @@ export function Library(): React.ReactNode {
   // the real state (from the subscription) a moment after triggering instead.
   const [nothingUpdated, setNothingUpdated] = useState(false)
   const [managingCategories, setManagingCategories] = useState(false)
+  const [bookmarksOpen, setBookmarksOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const searchWrap = useRef<HTMLDivElement>(null)
   const latest = useRef({ running, total, skipped })
@@ -84,6 +86,10 @@ export function Library(): React.ReactNode {
   const stop = useMutation({ mutationFn: () => request(STOP_UPDATE_MUTATION) })
 
   const items = data?.mangas.nodes ?? []
+  const totalBookmarks = useMemo(
+    () => items.reduce((sum, m) => sum + (m.bookmarkCount ?? 0), 0),
+    [items],
+  )
 
   // The chosen category, view, and search query live in the URL: opening a
   // title and coming back returns to the same shelf and search results.
@@ -339,6 +345,24 @@ export function Library(): React.ReactNode {
                 </button>
               ) : null}
             </div>
+            <button
+              type="button"
+              onClick={() => setBookmarksOpen(true)}
+              title={t('bookmarks.title')}
+              aria-label={t('bookmarks.title')}
+              className={`relative inline-grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+                bookmarksOpen || totalBookmarks > 0
+                  ? 'text-txt ring-1 ring-inset ring-line hover:bg-raised2'
+                  : 'text-txt2 ring-1 ring-inset ring-line hover:bg-raised2 hover:text-txt'
+              }`}
+            >
+              <BookmarkIcon filled={totalBookmarks > 0} className="h-[17px] w-[17px]" />
+              {totalBookmarks > 0 ? (
+                <span className="tnum absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] leading-none font-semibold text-accent-ink">
+                  {totalBookmarks > 99 ? '99+' : totalBookmarks}
+                </span>
+              ) : null}
+            </button>
             <LibrarySettingsMenu
               filters={filters}
               sort={sort}
@@ -347,6 +371,7 @@ export function Library(): React.ReactNode {
               stacked={stacked}
               onStackedChange={setStacked}
               onManageCategories={() => setManagingCategories(true)}
+              onOpenBookmarks={() => setBookmarksOpen(true)}
             />
           </div>
         </div>
@@ -430,6 +455,7 @@ export function Library(): React.ReactNode {
         onClose={() => setManagingCategories(false)}
         counts={countsByCategory}
       />
+      <BookmarksDialog open={bookmarksOpen} onClose={() => setBookmarksOpen(false)} />
     </div>
   )
 }

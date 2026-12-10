@@ -121,9 +121,19 @@ export function RefreshIcon({ className }: Props): React.ReactNode {
   )
 }
 
-export function BookmarkIcon({ className }: Props): React.ReactNode {
+export function BookmarkIcon({
+  className,
+  filled = false,
+}: Props & { filled?: boolean }): React.ReactNode {
   return (
-    <svg {...base} className={className} width="18" height="18" aria-hidden="true">
+    <svg
+      {...base}
+      fill={filled ? 'currentColor' : 'none'}
+      className={className}
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
       <path d="M7 4h10a1 1 0 011 1v15l-6-3.6L6 20V5a1 1 0 011-1z" />
     </svg>
   )
