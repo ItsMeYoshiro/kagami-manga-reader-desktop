@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, Notification, ipcMain } from 'electron'
 import { ServerManager } from './server/manager'
 import { checkForUpdate } from './update'
 import { TrackerOAuthFlow } from './trackerOAuth'
@@ -114,6 +114,36 @@ if (!app.requestSingleInstanceLock()) {
     })
     ipcMain.handle(IPC.trackerOAuthCancel, () => {
       trackerOAuth.cancel()
+    })
+    ipcMain.handle(IPC.notifyShow, (_e, payload: unknown) => {
+      if (typeof payload !== 'object' || payload === null) {
+        throw new Error('notifyShow expects an object payload')
+      }
+      const { title, body, route } = payload as Record<string, unknown>
+      if (typeof title !== 'string' || typeof body !== 'string') {
+        throw new Error('notifyShow expects string title and body')
+      }
+      const cleanTitle = title.trim().slice(0, 120)
+      const cleanBody = body.trim().slice(0, 300)
+      if (!cleanTitle || !cleanBody) return
+      const cleanRoute =
+        typeof route === 'string' && route.startsWith('/') && !route.startsWith('//')
+          ? route.slice(0, 120)
+          : undefined
+      if (!Notification.isSupported()) return
+      try {
+        const toast = new Notification({ title: cleanTitle, body: cleanBody })
+        toast.on('click', () => {
+          if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore()
+            mainWindow.focus()
+            if (cleanRoute) mainWindow.webContents.send(IPC.windowNavigate, cleanRoute)
+          }
+        })
+        toast.show()
+      } catch {
+        // Desktop notifications are best-effort; the in-app notice still shows.
+      }
     })
 
     server.on('status', (status: ServerStatus) => {

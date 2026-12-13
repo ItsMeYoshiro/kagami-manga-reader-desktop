@@ -51,6 +51,14 @@ export type TrackerOAuthResult =
       detail?: string
     }
 
+/** Desktop notification sent through Electron's main process. */
+export interface AppNotification {
+  title: string
+  body: string
+  /** Optional in-app route (e.g. '/updates') opened when the user clicks the toast. */
+  route?: string
+}
+
 export const IPC = {
   serverGetStatus: 'server:getStatus',
   serverRestart: 'server:restart',
@@ -59,6 +67,8 @@ export const IPC = {
   windowIsFullScreen: 'window:isFullScreen',
   windowSetFullScreen: 'window:setFullScreen',
   windowFullScreenChanged: 'window:fullScreenChanged',
+  windowNavigate: 'window:navigate',
+  notifyShow: 'notify:show',
   trackerOAuthStart: 'tracker:oauthStart',
   trackerOAuthCancel: 'tracker:oauthCancel',
 } as const

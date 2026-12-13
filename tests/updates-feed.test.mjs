@@ -10,6 +10,7 @@ const {
   localDayKey,
   classifyDayBucket,
   groupUpdateEntries,
+  summarizeNewUpdates,
 } = await loadUtility('../src/renderer/src/lib/updates/feed.ts')
 
 const DAY = 86_400_000
@@ -180,4 +181,58 @@ test('groupUpdateEntries skips initial imports and buckets by Today, Yesterday, 
   assert.equal(groups[2].entries.length, 1)
   assert.equal(groups[2].entries[0].manga.title, 'One Piece')
   assert.equal(groups[2].entries[0].unreadCount, 0)
+})
+
+test('summarizeNewUpdates counts post-import chapters fetched since cutoff and deduplicates', () => {
+  const runStart = NOW - 60_000
+  const freshSec = Math.floor((NOW - 10_000) / 1000)
+  const oldSec = Math.floor((NOW - 3600_000) / 1000)
+  const oldLibrary = String(Math.floor((NOW - 10 * DAY) / 1000))
+
+  const chapters = [
+    // Initial import during the run — must not trigger a notification.
+    makeChapter({
+      id: 900,
+      fetchedAt: String(freshSec),
+      manga: { id: 9, title: 'Restored Series', inLibraryAt: String(freshSec - 5) },
+    }),
+    // Older chapter fetched before the run — ignored.
+    makeChapter({
+      id: 800,
+      fetchedAt: String(oldSec),
+      manga: { id: 8, title: 'Old Drop', inLibraryAt: oldLibrary },
+    }),
+    // New chapters discovered in this run across 2 titles (plus a duplicate ID).
+    makeChapter({
+      id: 102,
+      fetchedAt: String(freshSec),
+      manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
+    }),
+    makeChapter({
+      id: 102,
+      fetchedAt: String(freshSec),
+      manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
+    }),
+    makeChapter({
+      id: 101,
+      fetchedAt: String(freshSec),
+      manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
+    }),
+    makeChapter({
+      id: 201,
+      fetchedAt: String(freshSec),
+      manga: { id: 2, title: 'Eleceed', inLibraryAt: oldLibrary },
+    }),
+  ]
+
+  const summary = summarizeNewUpdates(chapters, runStart)
+  assert.deepEqual(summary, {
+    fingerprint: '101,102,201',
+    chapterCount: 3,
+    mangaCount: 2,
+    titles: ['One Piece', 'Eleceed'],
+  })
+
+  // Returns null when nothing new arrived after the cutoff.
+  assert.equal(summarizeNewUpdates(chapters, NOW + 60_000), null)
 })

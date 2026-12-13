@@ -6,9 +6,15 @@ export interface Preferences {
   checkForUpdates: boolean
   /** Push completed chapters to bound trackers automatically. */
   autoSyncTrackers: boolean
+  /** Show a summary notice when a library update discovers new chapters. */
+  notifyOnUpdates: boolean
 }
 
-const DEFAULTS: Preferences = { checkForUpdates: true, autoSyncTrackers: true }
+const DEFAULTS: Preferences = {
+  checkForUpdates: true,
+  autoSyncTrackers: true,
+  notifyOnUpdates: true,
+}
 const KEY = 'kagami.preferences'
 
 function load(): Preferences {
@@ -28,6 +34,10 @@ function load(): Preferences {
         typeof parsed.autoSyncTrackers === 'boolean'
           ? parsed.autoSyncTrackers
           : DEFAULTS.autoSyncTrackers,
+      notifyOnUpdates:
+        typeof parsed.notifyOnUpdates === 'boolean'
+          ? parsed.notifyOnUpdates
+          : DEFAULTS.notifyOnUpdates,
     }
   } catch {
     return DEFAULTS

@@ -174,3 +174,52 @@ export function groupUpdateEntries<T extends UpdateChapterItem>(
 
   return days
 }
+
+export interface UpdateBatchSummary {
+  /** Deterministic key over the chapter IDs so the same batch never notifies twice. */
+  fingerprint: string
+  chapterCount: number
+  mangaCount: number
+  /** Up to `maxTitles` distinct manga titles in newest-first order. */
+  titles: string[]
+}
+
+/**
+ * Summarizes chapters newly fetched since `sinceMs` for a finished library
+ * update run, skipping initial-import chapters and returning null when nothing
+ * new arrived.
+ */
+export function summarizeNewUpdates(
+  chapters: readonly UpdateChapterItem[],
+  sinceMs: number,
+  maxTitles = 3,
+): UpdateBatchSummary | null {
+  const seenChapters = new Set<number>()
+  const seenManga = new Set<number>()
+  const titles: string[] = []
+  const ids: number[] = []
+
+  for (const ch of chapters) {
+    if (seenChapters.has(ch.id)) continue
+    if (isInitialImportChapter(ch)) continue
+    const fetchedMs = toEpochMillis(ch.fetchedAt)
+    if (fetchedMs === null || fetchedMs < sinceMs) continue
+
+    seenChapters.add(ch.id)
+    ids.push(ch.id)
+    if (!seenManga.has(ch.manga.id)) {
+      seenManga.add(ch.manga.id)
+      if (titles.length < maxTitles) titles.push(ch.manga.title)
+    }
+  }
+
+  if (ids.length === 0) return null
+  ids.sort((a, b) => a - b)
+
+  return {
+    fingerprint: ids.join(','),
+    chapterCount: ids.length,
+    mangaCount: seenManga.size,
+    titles,
+  }
+}
