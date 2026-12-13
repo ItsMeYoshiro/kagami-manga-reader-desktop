@@ -137,10 +137,11 @@ export function Reader(): React.ReactNode {
     },
   })
 
+  const { mutate: mutateBookmark, isPending: bookmarkPending } = toggleBookmark
   const flipBookmark = useCallback(() => {
-    if (!Number.isFinite(active.id) || toggleBookmark.isPending) return
-    toggleBookmark.mutate({ id: active.id, isBookmarked: !activeBookmarked })
-  }, [active.id, activeBookmarked, toggleBookmark])
+    if (!Number.isFinite(active.id) || bookmarkPending) return
+    mutateBookmark({ id: active.id, isBookmarked: !activeBookmarked })
+  }, [active.id, activeBookmarked, bookmarkPending, mutateBookmark])
 
   useReadingProgress(manga, active.id, active.index, active.count, !endless)
 
@@ -344,7 +345,7 @@ export function Reader(): React.ReactNode {
         <IconButton
           label={activeBookmarked ? t('reader.unbookmark') : t('reader.bookmark')}
           onClick={flipBookmark}
-          disabled={toggleBookmark.isPending}
+          disabled={bookmarkPending}
           className={activeBookmarked ? 'text-accent' : ''}
         >
           <BookmarkIcon filled={activeBookmarked} />

@@ -121,6 +121,24 @@ export function RefreshIcon({ className }: Props): React.ReactNode {
   )
 }
 
+export function HeartIcon({
+  className,
+  filled = false,
+}: Props & { filled?: boolean }): React.ReactNode {
+  return (
+    <svg
+      {...base}
+      fill={filled ? 'currentColor' : 'none'}
+      className={className}
+      width="18"
+      height="18"
+      aria-hidden="true"
+    >
+      <path d="M17.74 13.54C18.96 12.34 20.2 10.91 20.2 9.03A4.51 4.51 0 0015.69 4.52C14.25 4.52 13.23 4.93 12 6.16C10.77 4.93 9.75 4.52 8.31 4.52A4.51 4.51 0 003.8 9.03C3.8 10.92 5.03 12.35 6.26 13.54L12 19.28z" />
+    </svg>
+  )
+}
+
 export function BookmarkIcon({
   className,
   filled = false,
