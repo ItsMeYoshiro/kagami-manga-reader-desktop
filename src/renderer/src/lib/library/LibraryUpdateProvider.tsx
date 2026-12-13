@@ -1,17 +1,33 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/gql/client'
 import { subscribe } from '@/lib/gql/subscription'
+import { getPreferences } from '@/lib/preferences'
+import { summarizeNewUpdates, type UpdateBatchSummary } from '@/lib/updates/feed'
 import {
   LIBRARY_UPDATE_STATUS_QUERY,
   LIBRARY_UPDATE_SUBSCRIPTION,
 } from '@/lib/gql/operations/libraryUpdate'
+import { UPDATES_CHAPTERS_QUERY } from '@/lib/gql/operations/updates'
 import type {
   LibraryUpdateStatusChangedSubscription,
   LibraryUpdateStatusQuery,
+  UpdatesChaptersQuery,
 } from '@/lib/gql/generated/graphql'
 
 const MAX_UPDATES = 60
+/** Small clock/subscription buffer before the update started. */
+const RUN_START_BUFFER_MS = 10_000
+const NOTICE_FETCH_LIMIT = 100
 
 interface UpdateState {
   running: boolean
@@ -21,6 +37,9 @@ interface UpdateState {
   /** Epoch milliseconds as a string. Null when it has never updated. */
   lastUpdate: string | null
   connected: boolean
+  /** Summary of new chapters discovered by the most recent finished update. */
+  notice: UpdateBatchSummary | null
+  dismissNotice: () => void
 }
 
 const IDLE: UpdateState = {
@@ -30,6 +49,8 @@ const IDLE: UpdateState = {
   skipped: 0,
   lastUpdate: null,
   connected: false,
+  notice: null,
+  dismissNotice: () => {},
 }
 
 const Ctx = createContext<UpdateState>(IDLE)
@@ -40,11 +61,25 @@ export function useLibraryUpdate(): UpdateState {
 
 export function LibraryUpdateProvider({ children }: { children: ReactNode }): ReactNode {
   const qc = useQueryClient()
-  const [state, setState] = useState<UpdateState>(IDLE)
+  const [state, setState] = useState<Omit<UpdateState, 'dismissNotice'>>({
+    running: false,
+    done: 0,
+    total: 0,
+    skipped: 0,
+    lastUpdate: null,
+    connected: false,
+    notice: null,
+  })
 
   // Used to spot the "was running -> finished" transition, which is the moment
   // new chapters exist and the screens need to reload.
   const wasRunning = useRef(false)
+  const runStartedAt = useRef<number | null>(null)
+  const lastNotifiedFingerprint = useRef<string | null>(null)
+
+  const dismissNotice = useCallback(() => {
+    setState((s) => (s.notice === null ? s : { ...s, notice: null }))
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -53,14 +88,37 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
       const r = await request<LibraryUpdateStatusQuery>(LIBRARY_UPDATE_STATUS_QUERY)
       if (!alive) return
       const jobs = r.libraryUpdateStatus?.jobsInfo
+      const isRunning = jobs?.isRunning ?? false
+      if (isRunning && !wasRunning.current) {
+        wasRunning.current = true
+        runStartedAt.current = Date.now() - 60_000
+      }
       setState((s) => ({
         ...s,
         lastUpdate: r.lastUpdateTimestamp?.timestamp ?? null,
-        running: jobs?.isRunning ?? false,
+        running: isRunning,
         done: jobs?.finishedJobs ?? 0,
         total: jobs?.totalJobs ?? 0,
         skipped: jobs?.skippedMangasCount ?? 0,
       }))
+    }
+
+    const inspectNewChapters = async (sinceMs: number): Promise<void> => {
+      if (!getPreferences().notifyOnUpdates) return
+      try {
+        const res = await request<UpdatesChaptersQuery>(UPDATES_CHAPTERS_QUERY, {
+          first: NOTICE_FETCH_LIMIT,
+          offset: 0,
+        })
+        if (!alive || !getPreferences().notifyOnUpdates) return
+        const summary = summarizeNewUpdates(res.chapters.nodes, sinceMs)
+        if (!summary || summary.fingerprint === lastNotifiedFingerprint.current) return
+        lastNotifiedFingerprint.current = summary.fingerprint
+        setState((s) => ({ ...s, notice: summary }))
+      } catch {
+        // Notifications are best-effort: a transient read error must not disrupt
+        // the library or updates screens.
+      }
     }
 
     void loadTimestamp()
@@ -76,6 +134,10 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
           const jobs = d.jobsInfo
           const running = jobs?.isRunning ?? false
 
+          if (!wasRunning.current && running) {
+            runStartedAt.current = Date.now() - RUN_START_BUFFER_MS
+          }
+
           setState((s) => ({
             ...s,
             connected: true,
@@ -88,10 +150,13 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
           if (wasRunning.current && !running) {
             // Finished: new chapters may have arrived, and the "last updated"
             // timestamp only exists on the query.
+            const sinceMs = runStartedAt.current ?? Date.now() - 60_000
+            runStartedAt.current = null
             void qc.invalidateQueries({ queryKey: ['library'] })
             void qc.invalidateQueries({ queryKey: ['updates'] })
             void qc.invalidateQueries({ queryKey: ['manga'] })
             void loadTimestamp()
+            void inspectNewChapters(sinceMs)
           }
           wasRunning.current = running
         },
@@ -104,6 +169,9 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
     }
   }, [qc])
 
-  const value = useMemo(() => state, [state])
+  const value = useMemo<UpdateState>(
+    () => ({ ...state, dismissNotice }),
+    [state, dismissNotice],
+  )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

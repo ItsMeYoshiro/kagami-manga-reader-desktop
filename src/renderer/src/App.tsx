@@ -14,6 +14,7 @@ import { RepositoryProvider } from '@/lib/extensions/RepositoryProvider'
 import { LanguageProvider, useT, type Key } from '@/lib/i18n'
 import { LanguagePicker } from '@/components/LanguagePicker'
 import { SettingsMenu } from '@/components/SettingsMenu'
+import { LibraryUpdateBridge, LibraryUpdateNotice } from '@/components/LibraryUpdateNotice'
 import { UpdateNotice } from '@/components/UpdateNotice'
 import { useLibrary } from '@/lib/queries'
 import {
@@ -124,10 +125,13 @@ function Shell(): React.ReactNode {
         <Outlet />
       </main>
 
-      {/* Floats over whatever screen is open; it has nothing to do with the
+      {/* Float over whatever screen is open; they have nothing to do with the
           route, and a reader mid-chapter should not be interrupted by a layout
           shift. */}
-      <UpdateNotice />
+      <div className="pointer-events-none fixed end-5 bottom-5 z-50 flex flex-col gap-3">
+        <LibraryUpdateNotice />
+        <UpdateNotice />
+      </div>
     </div>
   )
 }
@@ -145,6 +149,7 @@ export default function App(): React.ReactNode {
             <RepositoryProvider>
               {/* HashRouter: the renderer is loaded from file:// when packaged. */}
               <HashRouter>
+                <LibraryUpdateBridge />
                 <Routes>
                   <Route path="/manga/:mangaId/chapter/:chapterId" element={<Reader />} />
                   <Route element={<Shell />}>
