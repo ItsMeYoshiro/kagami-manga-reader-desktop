@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { loadUtility } from './helpers.mjs'
 
 const {
+  INITIAL_IMPORT_MARGIN_MS,
   toEpochMillis,
-  chapterReleaseMillis,
+  isInitialImportChapter,
+  chapterUpdateMillis,
   localDayKey,
   classifyDayBucket,
   groupUpdateEntries,
@@ -20,7 +22,7 @@ function makeChapter(overrides) {
     name: 'Chapter 1',
     chapterNumber: 1,
     uploadDate: String(NOW - 3600_000),
-    fetchedAt: String(Math.floor(NOW / 1000)),
+    fetchedAt: String(Math.floor((NOW - 1800_000) / 1000)),
     isRead: false,
     isDownloaded: false,
     lastPageRead: 0,
@@ -45,70 +47,113 @@ test('toEpochMillis normalizes Suwayomi epoch seconds and preserves milliseconds
   assert.equal(toEpochMillis('not-a-number'), null)
 })
 
-test('chapterReleaseMillis prefers plausible uploadDate and falls back to fetchedAt', () => {
+test('isInitialImportChapter hides chapters fetched before or alongside inLibraryAt within margin', () => {
+  const addedAtSec = Math.floor((NOW - DAY) / 1000)
+  const marginSec = Math.floor(INITIAL_IMPORT_MARGIN_MS / 1000)
+
+  // Fetched before the user added the title while browsing.
+  assert.equal(
+    isInitialImportChapter({
+      fetchedAt: String(addedAtSec - 600),
+      manga: { inLibraryAt: String(addedAtSec) },
+    }),
+    true,
+  )
+  // Fetched at the exact moment or within the grace window of adding/restoring.
+  assert.equal(
+    isInitialImportChapter({
+      fetchedAt: String(addedAtSec + marginSec),
+      manga: { inLibraryAt: String(addedAtSec) },
+    }),
+    true,
+  )
+  // Fetched after the grace window in a subsequent update.
+  assert.equal(
+    isInitialImportChapter({
+      fetchedAt: String(addedAtSec + marginSec + 60),
+      manga: { inLibraryAt: String(addedAtSec) },
+    }),
+    false,
+  )
+  // Missing timestamps are not silently dropped.
+  assert.equal(
+    isInitialImportChapter({
+      fetchedAt: String(addedAtSec),
+      manga: { inLibraryAt: '0' },
+    }),
+    false,
+  )
+})
+
+test('chapterUpdateMillis prefers fetchedAt and falls back to plausible uploadDate', () => {
   const validUpload = NOW - 2 * 3600_000
   const fetchedSec = Math.floor((NOW - 60_000) / 1000)
 
   assert.equal(
-    chapterReleaseMillis({ uploadDate: String(validUpload), fetchedAt: String(fetchedSec) }, NOW),
+    chapterUpdateMillis({ uploadDate: String(validUpload), fetchedAt: String(fetchedSec) }, NOW),
+    fetchedSec * 1000,
+  )
+  // Missing fetchedAt falls back to plausible uploadDate.
+  assert.equal(
+    chapterUpdateMillis({ uploadDate: String(validUpload), fetchedAt: '0' }, NOW),
     validUpload,
   )
-  // Zero uploadDate falls back to fetchedAt (scaled from seconds to ms).
+  // Missing fetchedAt with bogus far-future uploadDate returns null.
   assert.equal(
-    chapterReleaseMillis({ uploadDate: '0', fetchedAt: String(fetchedSec) }, NOW),
-    fetchedSec * 1000,
-  )
-  // Bogus far-future uploadDate falls back to fetchedAt.
-  assert.equal(
-    chapterReleaseMillis(
-      { uploadDate: String(NOW + 30 * DAY), fetchedAt: String(fetchedSec) },
-      NOW,
-    ),
-    fetchedSec * 1000,
+    chapterUpdateMillis({ uploadDate: String(NOW + 30 * DAY), fetchedAt: '0' }, NOW),
+    null,
   )
 })
 
-test('groupUpdateEntries buckets by Today, Yesterday, and older dates while collapsing same-day manga batches', () => {
-  const today1 = NOW - 1 * 3600_000
-  const today2 = NOW - 2 * 3600_000
-  const yesterday = NOW - DAY
-  const older = NOW - 4 * DAY
+test('groupUpdateEntries skips initial imports and buckets by Today, Yesterday, and older dates', () => {
+  const today1 = Math.floor((NOW - 1 * 3600_000) / 1000)
+  const today2 = Math.floor((NOW - 2 * 3600_000) / 1000)
+  const yesterday = Math.floor((NOW - DAY) / 1000)
+  const older = Math.floor((NOW - 4 * DAY) / 1000)
+  const oldLibrary = String(Math.floor((NOW - 30 * DAY) / 1000))
 
   const chapters = [
+    // Newly added series whose entire catalog was fetched alongside inLibraryAt — must be hidden.
+    makeChapter({
+      id: 999,
+      chapterNumber: 500,
+      fetchedAt: String(today1),
+      manga: { id: 9, title: 'Fresh Backup Restore', inLibraryAt: String(today1 - 30) },
+    }),
     makeChapter({
       id: 102,
       chapterNumber: 102,
-      uploadDate: String(today1),
+      fetchedAt: String(today1),
       isRead: false,
-      manga: { id: 1, title: 'One Piece' },
+      manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
     }),
     makeChapter({
       id: 101,
       chapterNumber: 101,
-      uploadDate: String(today2),
+      fetchedAt: String(today2),
       isRead: true,
-      manga: { id: 1, title: 'One Piece' },
+      manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
     }),
     makeChapter({
       id: 200,
       chapterNumber: 50,
-      uploadDate: String(today2),
+      fetchedAt: String(today2),
       isRead: false,
-      manga: { id: 2, title: 'Eleceed' },
+      manga: { id: 2, title: 'Eleceed', inLibraryAt: oldLibrary },
     }),
     makeChapter({
       id: 300,
       chapterNumber: 10,
-      uploadDate: String(yesterday),
+      fetchedAt: String(yesterday),
       isRead: false,
-      manga: { id: 3, title: 'Blue Lock' },
+      manga: { id: 3, title: 'Blue Lock', inLibraryAt: oldLibrary },
     }),
     makeChapter({
       id: 400,
       chapterNumber: 100,
-      uploadDate: String(older),
+      fetchedAt: String(older),
       isRead: true,
-      manga: { id: 1, title: 'One Piece' },
+      manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
     }),
   ]
 

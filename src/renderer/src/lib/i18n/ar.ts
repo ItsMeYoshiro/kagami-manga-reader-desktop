@@ -264,7 +264,7 @@ export const ar: Dictionary = {
   'updates.loadMore': 'تحميل المزيد',
   'updates.loadingMore': 'جارٍ التحميل…',
   'updates.empty.title': 'لا توجد تحديثات بعد',
-  'updates.empty.body': 'ستظهر هنا الفصول الحديثة للعناوين الموجودة في مكتبتك.',
+  'updates.empty.body': 'ستظهر هنا الفصول الجديدة التي يتم العثور عليها بعد إضافة عنوان إلى مكتبتك.',
   'downloads.state.QUEUED': 'في الانتظار',
   'downloads.state.DOWNLOADING': 'جارٍ التنزيل',
   'downloads.state.FINISHED': 'اكتمل',

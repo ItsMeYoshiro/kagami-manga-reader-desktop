@@ -8,6 +8,11 @@
 const DAY_MS = 86_400_000
 /** Small buffer for clock skew / timezone differences on source upload dates. */
 const FUTURE_SKEW_MS = DAY_MS * 2
+/**
+ * Grace window after `manga.inLibraryAt` during which fetched chapters count as
+ * part of the initial add or backup restore rather than a later update.
+ */
+export const INITIAL_IMPORT_MARGIN_MS = 5 * 60 * 1000
 
 export interface UpdateChapterItem {
   id: number
@@ -65,18 +70,38 @@ export function toEpochMillis(raw: string | number | null | undefined): number |
 }
 
 /**
- * Resolves the effective release timestamp (epoch ms) for an Updates row.
+ * Returns true when a chapter arrived alongside the title being added to the
+ * library (or was already fetched beforehand) rather than in a later update.
  *
- * Prefers `uploadDate` when present and plausible (not far in the future due to
- * a broken source parser), falling back to `fetchedAt`.
+ * Mirrors Mihon's Updates filter so newly added titles and restored backups do
+ * not flood "Today" with their existing catalog.
  */
-export function chapterReleaseMillis(
+export function isInitialImportChapter(
+  chapter: Pick<UpdateChapterItem, 'fetchedAt' | 'manga'>,
+  marginMs = INITIAL_IMPORT_MARGIN_MS,
+): boolean {
+  const inLibraryAt = toEpochMillis(chapter.manga.inLibraryAt)
+  const fetchedAt = toEpochMillis(chapter.fetchedAt)
+  if (inLibraryAt === null || fetchedAt === null) return false
+  return fetchedAt <= inLibraryAt + marginMs
+}
+
+/**
+ * Resolves the effective update timestamp (epoch ms) for an Updates row.
+ *
+ * Prefers `fetchedAt` so grouping matches the `FETCHED_AT DESC` query order
+ * monotonically (newly discovered chapters always land under "Today"), falling
+ * back to a plausible `uploadDate` only when `fetchedAt` is absent.
+ */
+export function chapterUpdateMillis(
   chapter: Pick<UpdateChapterItem, 'uploadDate' | 'fetchedAt'>,
   nowMs = Date.now(),
 ): number | null {
+  const fetched = toEpochMillis(chapter.fetchedAt)
+  if (fetched !== null) return fetched
   const upload = toEpochMillis(chapter.uploadDate)
   if (upload !== null && upload <= nowMs + FUTURE_SKEW_MS) return upload
-  return toEpochMillis(chapter.fetchedAt)
+  return null
 }
 
 /** Formats an epoch ms timestamp as a local calendar date key (`YYYY-MM-DD`). */
@@ -99,6 +124,7 @@ export function classifyDayBucket(dayKey: string, nowMs = Date.now()): DayBucket
 
 /**
  * Groups chronologically ordered chapters into local calendar day sections,
+ * hiding chapters that arrived with the initial library add/import and
  * collapsing multiple chapters from the same manga on the same day into one
  * expandable cluster so batch releases never flood the feed.
  */
@@ -111,7 +137,8 @@ export function groupUpdateEntries<T extends UpdateChapterItem>(
   const clusterByKey = new Map<string, UpdateMangaCluster<T>>()
 
   for (const ch of chapters) {
-    const ms = chapterReleaseMillis(ch, nowMs)
+    if (isInitialImportChapter(ch)) continue
+    const ms = chapterUpdateMillis(ch, nowMs)
     const dayKey = ms !== null ? localDayKey(ms) : 'unknown'
 
     let group = dayByKey.get(dayKey)

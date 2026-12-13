@@ -5,7 +5,11 @@ import { assetUrl, request } from '@/lib/gql/client'
 import { useDownloads } from '@/lib/downloads/DownloadsProvider'
 import { cancelDownloads, retryDownloads } from '@/lib/downloads/actions'
 import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
-import { groupUpdateEntries, type UpdateChapterItem } from '@/lib/updates/feed'
+import {
+  groupUpdateEntries,
+  isInitialImportChapter,
+  type UpdateChapterItem,
+} from '@/lib/updates/feed'
 import { syncTrackProgress } from '@/lib/trackers/sync'
 import { chapterLabel, errorMessage, formatDate, formatDateTime } from '@/lib/format'
 import { UpdateFilters } from '@/components/UpdateFilters'
@@ -42,7 +46,14 @@ import type {
   UpdatesChaptersQuery,
 } from '@/lib/gql/generated/graphql'
 
-const PAGE_SIZE = 50
+// Raw server batch size and bounded scan budget per page load. Because initial
+// imports are filtered client-side (Suwayomi GraphQL cannot compare fetchedAt
+// against manga.inLibraryAt in a filter), a newly added long series can occupy
+// several raw batches at the top of FETCHED_AT DESC; scanning a bounded window
+// avoids returning an empty page while real updates sit right underneath.
+const BATCH_SIZE = 100
+const TARGET_VISIBLE = 40
+const MAX_SCAN_BATCHES = 10
 
 function CoverThumb({
   title,
@@ -113,15 +124,31 @@ export function Updates(): React.ReactNode {
   const feed = useInfiniteQuery({
     queryKey: ['updates'],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
-      request<UpdatesChaptersQuery>(UPDATES_CHAPTERS_QUERY, {
-        first: PAGE_SIZE,
-        offset: pageParam,
-      }),
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage.chapters.pageInfo.hasNextPage) return undefined
-      return allPages.reduce((sum, p) => sum + p.chapters.nodes.length, 0)
+    queryFn: async ({ pageParam }) => {
+      let offset = pageParam
+      let hasNextPage = true
+      const nodes: UpdateChapterItem[] = []
+
+      for (
+        let scanned = 0;
+        scanned < MAX_SCAN_BATCHES && hasNextPage && nodes.length < TARGET_VISIBLE;
+        scanned++
+      ) {
+        const res = await request<UpdatesChaptersQuery>(UPDATES_CHAPTERS_QUERY, {
+          first: BATCH_SIZE,
+          offset,
+        })
+        const batch = res.chapters.nodes
+        for (const ch of batch) {
+          if (!isInitialImportChapter(ch)) nodes.push(ch)
+        }
+        offset += batch.length
+        hasNextPage = res.chapters.pageInfo.hasNextPage && batch.length > 0
+      }
+
+      return { nodes, nextOffset: offset, hasNextPage }
     },
+    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.nextOffset : undefined),
   })
 
   const invalidate = (mangaId?: number): void => {
@@ -181,7 +208,7 @@ export function Updates(): React.ReactNode {
     const seen = new Set<number>()
     const out: UpdateChapterItem[] = []
     for (const page of feed.data?.pages ?? []) {
-      for (const ch of page.chapters.nodes) {
+      for (const ch of page.nodes) {
         if (seen.has(ch.id)) continue
         seen.add(ch.id)
         out.push(ch)
@@ -329,9 +356,19 @@ export function Updates(): React.ReactNode {
             title={t('updates.empty.title')}
             body={t('updates.empty.body')}
             action={
-              <Button tone="primary" onClick={() => navigate('/library')}>
-                {t('downloads.empty.action')}
-              </Button>
+              feed.hasNextPage ? (
+                <Button
+                  tone="neutral"
+                  disabled={feed.isFetchingNextPage}
+                  onClick={() => void feed.fetchNextPage()}
+                >
+                  {feed.isFetchingNextPage ? t('updates.loadingMore') : t('updates.loadMore')}
+                </Button>
+              ) : (
+                <Button tone="primary" onClick={() => navigate('/library')}>
+                  {t('downloads.empty.action')}
+                </Button>
+              )
             }
           />
         ) : (
