@@ -260,6 +260,11 @@ export const ptBR = {
   'updates.loadingMore': 'Carregando…',
   'updates.empty.title': 'Nenhuma atualização ainda',
   'updates.empty.body': 'Novos capítulos encontrados depois que você adiciona um mangá à biblioteca aparecerão aqui.',
+  'updates.notify.title_one': '{n} novo capítulo',
+  'updates.notify.title_other': '{n} novos capítulos',
+  'updates.notify.across_one': '{titles}',
+  'updates.notify.across_other': '{n} títulos: {titles}',
+  'updates.notify.action': 'Ver atualizações',
   'downloads.state.QUEUED': 'Na fila',
   'downloads.state.DOWNLOADING': 'Baixando',
   'downloads.state.FINISHED': 'Concluído',
@@ -472,6 +477,8 @@ export const ptBR = {
   'status.UNKNOWN': 'Desconhecido',
 
   // --- trackers --------------------------------------------------------------
+  'settings.notifyUpdates': 'Avisar sobre novos capítulos',
+  'settings.notifyUpdatesHint': 'Mostra um resumo quando uma atualização da biblioteca encontra novos capítulos.',
   'settings.autoSyncTrackers': 'Sincronizar rastreadores automaticamente',
   'settings.autoSyncTrackersHint': 'Envia o capítulo concluído aos rastreadores vinculados assim que você termina de ler.',
   'trackers.menu': 'Rastreadores…',

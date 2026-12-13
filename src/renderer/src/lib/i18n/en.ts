@@ -259,6 +259,11 @@ export const en: Dictionary = {
   'updates.loadingMore': 'Loading…',
   'updates.empty.title': 'No updates yet',
   'updates.empty.body': 'New chapters found after you add a title to your library will show up here.',
+  'updates.notify.title_one': '{n} new chapter',
+  'updates.notify.title_other': '{n} new chapters',
+  'updates.notify.across_one': '{titles}',
+  'updates.notify.across_other': '{n} titles: {titles}',
+  'updates.notify.action': 'View updates',
   'downloads.state.QUEUED': 'Queued',
   'downloads.state.DOWNLOADING': 'Downloading',
   'downloads.state.FINISHED': 'Done',
@@ -472,6 +477,8 @@ export const en: Dictionary = {
   'status.UNKNOWN': 'Unknown',
 
   // --- trackers --------------------------------------------------------------
+  'settings.notifyUpdates': 'New chapter notifications',
+  'settings.notifyUpdatesHint': 'Shows a summary when a library update finds new chapters.',
   'settings.autoSyncTrackers': 'Auto-sync trackers',
   'settings.autoSyncTrackersHint': 'Pushes completed chapters to bound trackers automatically when you finish reading.',
   'trackers.menu': 'Trackers…',
