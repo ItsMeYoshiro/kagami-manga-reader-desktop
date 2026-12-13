@@ -258,7 +258,7 @@ export const en: Dictionary = {
   'updates.loadMore': 'Load more',
   'updates.loadingMore': 'Loading…',
   'updates.empty.title': 'No updates yet',
-  'updates.empty.body': 'Recent chapters from titles in your library will show up here.',
+  'updates.empty.body': 'New chapters found after you add a title to your library will show up here.',
   'downloads.state.QUEUED': 'Queued',
   'downloads.state.DOWNLOADING': 'Downloading',
   'downloads.state.FINISHED': 'Done',

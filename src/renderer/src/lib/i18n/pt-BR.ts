@@ -259,7 +259,7 @@ export const ptBR = {
   'updates.loadMore': 'Carregar mais',
   'updates.loadingMore': 'Carregando…',
   'updates.empty.title': 'Nenhuma atualização ainda',
-  'updates.empty.body': 'Os capítulos recentes dos mangás da sua biblioteca aparecerão aqui.',
+  'updates.empty.body': 'Novos capítulos encontrados depois que você adiciona um mangá à biblioteca aparecerão aqui.',
   'downloads.state.QUEUED': 'Na fila',
   'downloads.state.DOWNLOADING': 'Baixando',
   'downloads.state.FINISHED': 'Concluído',
