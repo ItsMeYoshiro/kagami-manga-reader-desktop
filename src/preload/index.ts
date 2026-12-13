@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ServerStatus, type TrackerOAuthResult, type UpdateInfo } from '../shared/types'
+import {
+  IPC,
+  type AppNotification,
+  type ServerStatus,
+  type TrackerOAuthResult,
+  type UpdateInfo,
+} from '../shared/types'
 
 /**
  * The only bridge between the renderer and Electron.
@@ -31,6 +37,14 @@ const api = {
       ipcRenderer.on(IPC.windowFullScreenChanged, listener)
       return () => ipcRenderer.off(IPC.windowFullScreenChanged, listener)
     },
+    onNavigate: (cb: (route: string) => void): (() => void) => {
+      const listener = (_e: unknown, route: string): void => cb(route)
+      ipcRenderer.on(IPC.windowNavigate, listener)
+      return () => ipcRenderer.off(IPC.windowNavigate, listener)
+    },
+  },
+  notifications: {
+    show: (payload: AppNotification): Promise<void> => ipcRenderer.invoke(IPC.notifyShow, payload),
   },
   trackers: {
     startOAuth: (trackerId: number): Promise<TrackerOAuthResult> =>
