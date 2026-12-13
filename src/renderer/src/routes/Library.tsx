@@ -31,7 +31,7 @@ import {
   SearchField,
   TopBar,
 } from '@/components/ui'
-import { BookmarkIcon, CloseIcon, RefreshIcon, SearchIcon } from '@/components/ui/Icons'
+import { CloseIcon, RefreshIcon, SearchIcon } from '@/components/ui/Icons'
 import {
   STOP_UPDATE_MUTATION,
   UPDATE_LIBRARY_MUTATION,
@@ -86,10 +86,6 @@ export function Library(): React.ReactNode {
   const stop = useMutation({ mutationFn: () => request(STOP_UPDATE_MUTATION) })
 
   const items = data?.mangas.nodes ?? []
-  const totalBookmarks = useMemo(
-    () => items.reduce((sum, m) => sum + (m.bookmarkCount ?? 0), 0),
-    [items],
-  )
 
   // The chosen category, view, and search query live in the URL: opening a
   // title and coming back returns to the same shelf and search results.
@@ -345,24 +341,6 @@ export function Library(): React.ReactNode {
                 </button>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => setBookmarksOpen(true)}
-              title={t('bookmarks.title')}
-              aria-label={t('bookmarks.title')}
-              className={`relative inline-grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
-                bookmarksOpen || totalBookmarks > 0
-                  ? 'text-txt ring-1 ring-inset ring-line hover:bg-raised2'
-                  : 'text-txt2 ring-1 ring-inset ring-line hover:bg-raised2 hover:text-txt'
-              }`}
-            >
-              <BookmarkIcon filled={totalBookmarks > 0} className="h-[17px] w-[17px]" />
-              {totalBookmarks > 0 ? (
-                <span className="tnum absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] leading-none font-semibold text-accent-ink">
-                  {totalBookmarks > 99 ? '99+' : totalBookmarks}
-                </span>
-              ) : null}
-            </button>
             <LibrarySettingsMenu
               filters={filters}
               sort={sort}

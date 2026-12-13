@@ -10,7 +10,7 @@ import { MangaCategories } from '@/components/MangaCategories'
 import { MangaTracking } from '@/components/MangaTracking'
 import { SourceMigration } from '@/components/SourceMigration'
 import { Button, Chip, ErrorNote, IconButton } from '@/components/ui'
-import { BackIcon, BookmarkIcon, LibraryIcon } from '@/components/ui/Icons'
+import { BackIcon, HeartIcon, LibraryIcon } from '@/components/ui/Icons'
 import { useLanguage } from '@/lib/i18n'
 import { chapterToResume } from '@/lib/reader/resumeChapter'
 import { estimateNextChapter } from '@/lib/chapters/eta'
@@ -292,7 +292,7 @@ export function MangaDetail(): React.ReactNode {
                   onClick={() => toggleLibrary.mutate(!manga.inLibrary)}
                   disabled={toggleLibrary.isPending}
                 >
-                  <BookmarkIcon />
+                  <HeartIcon filled={manga.inLibrary} />
                   {manga.inLibrary ? t('manga.inLibrary') : t('manga.addToLibrary')}
                 </Button>
               </div>
