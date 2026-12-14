@@ -6,6 +6,8 @@ import { SAVE_PROGRESS_MUTATION } from '@/lib/gql/operations/reader'
 import { UPDATE_CHAPTER_MUTATION } from '@/lib/gql/operations/manga'
 import type { UpdateChapterMutation } from '@/lib/gql/generated/graphql'
 import { syncTrackProgress } from '@/lib/trackers/sync'
+import { useIncognito } from '@/lib/incognito'
+import { isIncognitoForSource } from '@/lib/incognitoRules'
 import { readAnchor, saveAnchor } from '@/lib/reader/anchor'
 import { useChapterPages } from '@/lib/reader/useChapterPages'
 import { useFullScreen } from '@/lib/reader/useFullScreen'
@@ -33,7 +35,7 @@ import { PagedView } from '@/components/reader/PagedView'
 import { ContinuousView } from '@/components/reader/ContinuousView'
 import { EndlessView, type ReadingPosition } from '@/components/reader/EndlessView'
 import { IconButton } from '@/components/ui'
-import { BackIcon, BookmarkIcon, ExitFullscreenIcon, FullscreenIcon } from '@/components/ui/Icons'
+import { BackIcon, BookmarkIcon, ExitFullscreenIcon, FullscreenIcon, IncognitoIcon } from '@/components/ui/Icons'
 import { useT } from '@/lib/i18n'
 
 /** The three header selects share one look. */
@@ -49,8 +51,10 @@ export function Reader(): React.ReactNode {
   const qc = useQueryClient()
   const t = useT()
   const [settings, setSettings] = useReaderSettings()
+  const incognitoState = useIncognito()
 
   const { chapter, pages, index, setIndex, isLoading, error } = useChapterPages(id)
+  const incognito = isIncognitoForSource(incognitoState, chapter?.manga.sourceId)
 
   usePreload(pages, index)
 
@@ -143,16 +147,17 @@ export function Reader(): React.ReactNode {
     mutateBookmark({ id: active.id, isBookmarked: !activeBookmarked })
   }, [active.id, activeBookmarked, bookmarkPending, mutateBookmark])
 
-  useReadingProgress(manga, active.id, active.index, active.count, !endless)
+  useReadingProgress(manga, active.id, active.index, active.count, !endless, incognito || !chapter)
 
   const onComplete = useCallback(
     async (chapterId: number, count: number): Promise<void> => {
+      if (incognito) return
       await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
       void qc.invalidateQueries({ queryKey: ['manga', manga] })
       void qc.invalidateQueries({ queryKey: ['library'] })
       syncTrackProgress(manga, qc)
     },
-    [qc, manga],
+    [qc, manga, incognito],
   )
 
   // Where the endless view opens. Read off the chapter rather than `index`:
@@ -168,8 +173,11 @@ export function Reader(): React.ReactNode {
     return stored && stored.page === savedPage ? stored : null
   }, [manga, id, savedPage])
   const onAnchor = useCallback(
-    (chapterId: number, page: number, ratio: number) => saveAnchor(manga, chapterId, page, ratio),
-    [manga],
+    (chapterId: number, page: number, ratio: number) => {
+      if (incognito) return
+      saveAnchor(manga, chapterId, page, ratio)
+    },
+    [manga, incognito],
   )
 
   // --- Navigation ----------------------------------------------------------
@@ -350,6 +358,17 @@ export function Reader(): React.ReactNode {
         >
           <BookmarkIcon filled={activeBookmarked} />
         </IconButton>
+
+        {incognito ? (
+          <span
+            role="img"
+            title={incognitoState.global ? t('incognito.activeHint') : t('incognito.sourceActiveHint')}
+            aria-label={t('incognito.active')}
+            className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-txt text-bg"
+          >
+            <IncognitoIcon className="h-4 w-4" />
+          </span>
+        ) : null}
 
         <span className="min-w-0 flex-1 truncate text-xs text-txt2" title={activeName}>
           {activeName}

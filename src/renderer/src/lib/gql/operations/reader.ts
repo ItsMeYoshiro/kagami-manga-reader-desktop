@@ -32,6 +32,7 @@ export const READER_CHAPTER_QUERY = gql`
       manga {
         id
         title
+        sourceId
         chapters {
           nodes {
             id

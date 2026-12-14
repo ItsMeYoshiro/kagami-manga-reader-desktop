@@ -35,6 +35,8 @@ export function useReadingProgress(
    * it has been read, so it reports completion itself, by scrolling past.
    */
   markLastPageRead = true,
+  /** When true (incognito mode), skips all progress writes and tracker syncs. */
+  paused = false,
 ): void {
   const qc = useQueryClient()
 
@@ -53,9 +55,16 @@ export function useReadingProgress(
   mangaRef.current = mangaId
   const qcRef = useRef(qc)
   qcRef.current = qc
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
   const { mutate: persist } = save
 
   useEffect(() => {
+    if (paused) {
+      if (timer.current) clearTimeout(timer.current)
+      pending.current = null
+      return
+    }
     if (pageCount === 0 || !Number.isFinite(chapterId)) return
     // The endless view moves to another chapter without unmounting: write the
     // previous chapter's position now, or the debounce below would replace it.
@@ -67,19 +76,19 @@ export function useReadingProgress(
     }
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      if (pending.current) persist(pending.current)
+      if (!pausedRef.current && pending.current) persist(pending.current)
     }, DEBOUNCE_MS)
 
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [index, pageCount, chapterId, markLastPageRead, persist])
+  }, [index, pageCount, chapterId, markLastPageRead, paused, persist])
 
   useEffect(() => {
     return () => {
       if (timer.current) clearTimeout(timer.current)
       const p = pending.current
-      if (p) {
+      if (!pausedRef.current && p) {
         void request(SAVE_PROGRESS_MUTATION, p)
           .then(() => {
             if (p.isRead) syncTrackProgress(mangaRef.current, qcRef.current)
