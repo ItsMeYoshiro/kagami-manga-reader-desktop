@@ -4023,3 +4023,12 @@ export type UpdatesChaptersQueryVariables = Exact<{
 
 
 export type UpdatesChaptersQuery = { chapters: { totalCount: number, pageInfo: { hasNextPage: boolean }, nodes: Array<{ id: number, name: string, chapterNumber: number, uploadDate: string, fetchedAt: string, isRead: boolean, isDownloaded: boolean, lastPageRead: number, pageCount: number, scanlator: string | null, manga: { id: number, title: string, thumbnailUrl: string | null, inLibraryAt: string, source: { displayName: string } | null } }> } };
+
+export type HistoryChaptersQueryVariables = Exact<{
+  first: Scalars['Int']['input'];
+  offset: Scalars['Int']['input'];
+  after: Scalars['LongString']['input'];
+}>;
+
+
+export type HistoryChaptersQuery = { chapters: { totalCount: number, pageInfo: { hasNextPage: boolean }, nodes: Array<{ id: number, name: string, chapterNumber: number, lastReadAt: string, lastPageRead: number, pageCount: number, isRead: boolean, manga: { id: number, title: string, thumbnailUrl: string | null, source: { displayName: string } | null } }> } };
