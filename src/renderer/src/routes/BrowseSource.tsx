@@ -5,7 +5,8 @@ import { assetUrl, request } from '@/lib/gql/client'
 import { useSources } from '@/lib/queries'
 import { MangaGrid, type MangaCard } from '@/components/MangaGrid'
 import { Button, EmptyState, ErrorNote, IconButton, SearchField, TopBar } from '@/components/ui'
-import { BackIcon } from '@/components/ui/Icons'
+import { BackIcon, IncognitoIcon } from '@/components/ui/Icons'
+import { toggleSourceIncognitoMode, useIncognito } from '@/lib/incognito'
 import { useT } from '@/lib/i18n'
 import type { SearchSourceMutation } from '@/lib/gql/generated/graphql'
 import {
@@ -39,6 +40,8 @@ export function BrowseSource(): React.ReactNode {
 
   const sources = useSources()
   const source = sources.data?.sources.nodes.find((s) => s.id === sourceId)
+  const incognito = useIncognito()
+  const sourceIncognito = Boolean(sourceId) && incognito.sourceIds.includes(sourceId)
 
   const list = useInfiniteQuery({
     queryKey: ['browse', sourceId, query],
@@ -113,14 +116,46 @@ export function BrowseSource(): React.ReactNode {
         </div>
 
         <h1
-          className="shrink-0 truncate font-display text-lg leading-tight text-txt"
+          className="flex shrink-0 items-center gap-2 font-display text-lg leading-none text-txt"
           title={source?.displayName}
         >
-          {source?.displayName ?? t('catalog.source')}
+          {incognito.global ? (
+            <span
+              role="img"
+              title={t('incognito.activeHint')}
+              aria-label={t('incognito.active')}
+              className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-txt text-bg"
+            >
+              <IncognitoIcon className="h-4 w-4" />
+            </span>
+          ) : null}
+          <span className="max-w-56 truncate leading-tight -translate-y-[0.06em]">
+            {source?.displayName ?? t('catalog.source')}
+          </span>
         </h1>
 
+        {sourceId ? (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={sourceIncognito}
+            aria-label={t('incognito.sourceToggle')}
+            title={
+              sourceIncognito ? t('incognito.sourceActiveHint') : t('incognito.sourceToggleHint')
+            }
+            onClick={() => toggleSourceIncognitoMode(sourceId)}
+            className={`inline-grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+              sourceIncognito
+                ? 'bg-txt text-bg hover:brightness-90'
+                : 'text-txt2 ring-1 ring-line ring-inset hover:bg-raised2 hover:text-txt'
+            }`}
+          >
+            <IncognitoIcon className="h-4 w-4" />
+          </button>
+        ) : null}
+
         <form
-          className="flex flex-1 gap-2"
+          className="flex flex-1 items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const v = term.trim()

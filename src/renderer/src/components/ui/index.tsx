@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react'
+import { useIncognito } from '@/lib/incognito'
+import { useT } from '@/lib/i18n'
+import { IncognitoIcon } from './Icons'
 
 /**
  * Shared controls.
@@ -117,7 +120,26 @@ export function TopBar({ children }: { children: ReactNode }): React.ReactNode {
 }
 
 export function ScreenTitle({ children }: { children: ReactNode }): React.ReactNode {
-  return <h1 className="font-display text-lg leading-tight text-txt">{children}</h1>
+  const { global } = useIncognito()
+  const t = useT()
+  return (
+    <h1 className="flex items-center gap-2 font-display text-lg leading-none text-txt">
+      {global ? (
+        <span
+          role="img"
+          title={t('incognito.activeHint')}
+          aria-label={t('incognito.active')}
+          className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-txt text-bg"
+        >
+          <IncognitoIcon className="h-4 w-4" />
+        </span>
+      ) : null}
+      {/* Zen Kaku Gothic New carries generous CJK top ascent; trimming the
+          text box to cap/alphabetic centers the title optically on the exact
+          same horizontal axis as the incognito badge and adjacent bar items. */}
+      <span className="[text-box:trim-both_cap_alphabetic]">{children}</span>
+    </h1>
+  )
 }
 
 export function SearchField({

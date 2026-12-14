@@ -94,6 +94,19 @@ export function SettingsIcon({ className }: Props): React.ReactNode {
   )
 }
 
+/** Incognito hat and glasses — pauses reading history and progress. */
+export function IncognitoIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="20" height="20" aria-hidden="true">
+      <path d="M3 11.5h18" />
+      <path d="M6.5 11.5l1.6-5.2a1.4 1.4 0 011.3-1h5.2a1.4 1.4 0 011.3 1l1.6 5.2" />
+      <circle cx="8" cy="16.2" r="2.6" />
+      <circle cx="16" cy="16.2" r="2.6" />
+      <path d="M10.6 16.2h2.8" />
+    </svg>
+  )
+}
+
 export function FullscreenIcon({ className }: Props): React.ReactNode {
   return (
     <svg {...base} className={className} width="20" height="20" aria-hidden="true">

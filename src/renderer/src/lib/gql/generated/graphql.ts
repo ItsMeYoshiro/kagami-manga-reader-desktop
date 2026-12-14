@@ -3887,7 +3887,7 @@ export type ReaderChapterQueryVariables = Exact<{
 }>;
 
 
-export type ReaderChapterQuery = { chapter: { id: number, name: string, chapterNumber: number, pageCount: number, lastPageRead: number, isRead: boolean, isBookmarked: boolean, mangaId: number, manga: { id: number, title: string, chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, sourceOrder: number, isBookmarked: boolean }> } } } };
+export type ReaderChapterQuery = { chapter: { id: number, name: string, chapterNumber: number, pageCount: number, lastPageRead: number, isRead: boolean, isBookmarked: boolean, mangaId: number, manga: { id: number, title: string, sourceId: string, chapters: { nodes: Array<{ id: number, name: string, chapterNumber: number, sourceOrder: number, isBookmarked: boolean }> } } } };
 
 export type SaveProgressMutationVariables = Exact<{
   id: Scalars['Int']['input'];
