@@ -11,6 +11,7 @@ export const ptBR = {
   // --- navigation -----------------------------------------------------------
   'nav.library': 'Biblioteca',
   'nav.updates': 'Atualizações',
+  'nav.history': 'Histórico',
   'nav.browse': 'Explorar',
   'nav.downloads': 'Downloads',
   'nav.extensions': 'Extensões',
@@ -554,6 +555,18 @@ export const ptBR = {
   'tracking.unbinding': 'Desvinculando…',
   'tracking.confirmUnbind': 'Desvincular este título de {name}?',
   'tracking.deleteRemote': 'Remover também da sua lista em {name}',
+
+  // --- history ---------------------------------------------------------------
+  'history.title': 'Histórico',
+  'history.loading': 'Carregando histórico…',
+  'history.search': 'Filtrar histórico…',
+  'history.clear': 'Limpar histórico',
+  'history.clearConfirm': 'Limpar tudo?',
+  'history.remove': 'Remover do histórico',
+  'history.empty.title': 'Nenhum histórico ainda',
+  'history.empty.body': 'Os capítulos abertos no leitor aparecerão aqui em ordem cronológica.',
+  'history.noMatches.title': 'Nenhum resultado',
+  'history.noMatches.body': 'Nenhum item do histórico corresponde à sua busca.',
 
   'error.unknown': 'Falha desconhecida',
 } as const

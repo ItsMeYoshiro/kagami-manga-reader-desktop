@@ -2,6 +2,7 @@ import { HashRouter, NavLink, Navigate, Outlet, Route, Routes } from 'react-rout
 import { ServerGate } from '@/components/ServerGate'
 import { Library } from '@/routes/Library'
 import { Updates } from '@/routes/Updates'
+import { History } from '@/routes/History'
 import { Browse } from '@/routes/Browse'
 import { BrowseSource } from '@/routes/BrowseSource'
 import { MangaDetail } from '@/routes/MangaDetail'
@@ -21,6 +22,7 @@ import {
   BrowseIcon,
   DownloadIcon,
   ExtensionIcon,
+  HistoryIcon,
   LibraryIcon,
   UpdatesIcon,
 } from '@/components/ui/Icons'
@@ -34,6 +36,7 @@ type Destination = {
 const DESTINATIONS: Destination[] = [
   { to: '/library', label: 'nav.library', Icon: LibraryIcon },
   { to: '/updates', label: 'nav.updates', Icon: UpdatesIcon },
+  { to: '/history', label: 'nav.history', Icon: HistoryIcon },
   { to: '/browse', label: 'nav.browse', Icon: BrowseIcon },
   { to: '/downloads', label: 'nav.downloads', Icon: DownloadIcon },
   { to: '/extensions', label: 'nav.extensions', Icon: ExtensionIcon },
@@ -155,6 +158,7 @@ export default function App(): React.ReactNode {
                   <Route element={<Shell />}>
                     <Route path="/library" element={<Library />} />
                     <Route path="/updates" element={<Updates />} />
+                    <Route path="/history" element={<History />} />
                     <Route path="/browse" element={<Browse />} />
                     <Route path="/browse/:sourceId" element={<BrowseSource />} />
                     <Route path="/manga/:id" element={<MangaDetail />} />
