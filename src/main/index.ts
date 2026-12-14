@@ -7,7 +7,17 @@ import { IPC, type ServerStatus } from '../shared/types'
 
 const server = new ServerManager()
 const trackerOAuth = new TrackerOAuthFlow()
+// Keep live Notification instances rooted until click/close/failed so GC
+// cannot drop their click listener while the toast is still visible.
+const activeNotifications = new Set<Notification>()
 let mainWindow: BrowserWindow | null = null
+
+// Match electron-builder.yml's appId so Windows attributes desktop toasts to
+// the installed shortcut rather than dropping them or showing Electron's name.
+const APP_USER_MODEL_ID = 'dev.kaioedu.kagami'
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_USER_MODEL_ID)
+}
 
 function isHttpsUrl(url: string): boolean {
   try {
@@ -133,13 +143,20 @@ if (!app.requestSingleInstanceLock()) {
       if (!Notification.isSupported()) return
       try {
         const toast = new Notification({ title: cleanTitle, body: cleanBody })
+        activeNotifications.add(toast)
+        const release = (): void => {
+          activeNotifications.delete(toast)
+        }
         toast.on('click', () => {
+          release()
           if (mainWindow) {
             if (mainWindow.isMinimized()) mainWindow.restore()
             mainWindow.focus()
             if (cleanRoute) mainWindow.webContents.send(IPC.windowNavigate, cleanRoute)
           }
         })
+        toast.on('close', release)
+        toast.on('failed', release)
         toast.show()
       } catch {
         // Desktop notifications are best-effort; the in-app notice still shows.

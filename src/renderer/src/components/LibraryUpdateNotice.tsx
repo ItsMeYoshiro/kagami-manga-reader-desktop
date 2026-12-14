@@ -9,7 +9,14 @@ import type { UpdateBatchSummary } from '@/lib/updates/feed'
 
 function formatTitleList(summary: UpdateBatchSummary): string {
   const list = summary.titles.join(', ')
-  return summary.mangaCount > summary.titles.length ? `${list}…` : list
+  return summary.overflowed || summary.mangaCount > summary.titles.length ? `${list}…` : list
+}
+
+function formatAcrossParams(summary: UpdateBatchSummary): { n: string | number; titles: string } {
+  return {
+    n: summary.overflowed ? `${summary.mangaCount}+` : summary.mangaCount,
+    titles: formatTitleList(summary),
+  }
 }
 
 /**
@@ -53,10 +60,10 @@ export function LibraryUpdateBridge(): React.ReactNode {
     if (typeof document === 'undefined' || (!document.hidden && document.hasFocus())) return
 
     sentDesktop.current = notice.fingerprint
-    const title = tp('updates.notify.title', notice.chapterCount)
-    const body = tp('updates.notify.across', notice.mangaCount, {
-      titles: formatTitleList(notice),
+    const title = tp('updates.notify.title', notice.chapterCount, {
+      n: notice.overflowed ? `${notice.chapterCount}+` : notice.chapterCount,
     })
+    const body = tp('updates.notify.across', notice.mangaCount, formatAcrossParams(notice))
     void platform.notify({ title, body, route: '/updates' })
     if (location.pathname === '/updates') dismissNotice()
   }, [notice, prefs.notifyOnUpdates, location.pathname, tp, dismissNotice])
@@ -77,10 +84,10 @@ export function LibraryUpdateNotice(): React.ReactNode {
 
   if (!prefs.notifyOnUpdates || !notice || location.pathname === '/updates') return null
 
-  const title = tp('updates.notify.title', notice.chapterCount)
-  const body = tp('updates.notify.across', notice.mangaCount, {
-    titles: formatTitleList(notice),
+  const title = tp('updates.notify.title', notice.chapterCount, {
+    n: notice.overflowed ? `${notice.chapterCount}+` : notice.chapterCount,
   })
+  const body = tp('updates.notify.across', notice.mangaCount, formatAcrossParams(notice))
 
   return (
     <div

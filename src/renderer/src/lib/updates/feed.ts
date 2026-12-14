@@ -182,6 +182,14 @@ export interface UpdateBatchSummary {
   mangaCount: number
   /** Up to `maxTitles` distinct manga titles in newest-first order. */
   titles: string[]
+  /** True when the fetched page was full and more new chapters may sit past it. */
+  overflowed: boolean
+}
+
+export interface SummarizeNewUpdatesOptions {
+  /** Whether the server reported more chapters beyond this page. */
+  hasNextPage?: boolean
+  maxTitles?: number
 }
 
 /**
@@ -192,8 +200,9 @@ export interface UpdateBatchSummary {
 export function summarizeNewUpdates(
   chapters: readonly UpdateChapterItem[],
   sinceMs: number,
-  maxTitles = 3,
+  options: SummarizeNewUpdatesOptions = {},
 ): UpdateBatchSummary | null {
+  const { hasNextPage = false, maxTitles = 3 } = options
   const seenChapters = new Set<number>()
   const seenManga = new Set<number>()
   const titles: string[] = []
@@ -216,10 +225,18 @@ export function summarizeNewUpdates(
   if (ids.length === 0) return null
   ids.sort((a, b) => a - b)
 
+  // The query is ordered by FETCHED_AT DESC, so more new chapters can only
+  // exist on the next page when the oldest row in this batch is still within
+  // the update window.
+  const lastRow = chapters[chapters.length - 1]
+  const lastFetchedMs = lastRow ? toEpochMillis(lastRow.fetchedAt) : null
+  const overflowed = Boolean(hasNextPage && lastFetchedMs !== null && lastFetchedMs >= sinceMs)
+
   return {
     fingerprint: ids.join(','),
     chapterCount: ids.length,
     mangaCount: seenManga.size,
     titles,
+    overflowed,
   }
 }

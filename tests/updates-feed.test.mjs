@@ -225,13 +225,36 @@ test('summarizeNewUpdates counts post-import chapters fetched since cutoff and d
     }),
   ]
 
-  const summary = summarizeNewUpdates(chapters, runStart)
+  const summary = summarizeNewUpdates(chapters, runStart, { hasNextPage: true })
   assert.deepEqual(summary, {
     fingerprint: '101,102,201',
     chapterCount: 3,
     mangaCount: 2,
     titles: ['One Piece', 'Eleceed'],
+    // The page ended on a fresh row with hasNextPage: true, so more new rows may follow.
+    overflowed: true,
   })
+
+  // When the oldest row in the page is already older than runStart, no overflow occurred
+  // even if older library chapters exist on subsequent pages.
+  const bounded = summarizeNewUpdates(
+    [
+      makeChapter({
+        id: 301,
+        fetchedAt: String(freshSec),
+        manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
+      }),
+      makeChapter({
+        id: 300,
+        fetchedAt: String(oldSec),
+        manga: { id: 1, title: 'One Piece', inLibraryAt: oldLibrary },
+      }),
+    ],
+    runStart,
+    { hasNextPage: true },
+  )
+  assert.equal(bounded.chapterCount, 1)
+  assert.equal(bounded.overflowed, false)
 
   // Returns null when nothing new arrived after the cutoff.
   assert.equal(summarizeNewUpdates(chapters, NOW + 60_000), null)

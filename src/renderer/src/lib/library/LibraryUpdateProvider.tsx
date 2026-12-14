@@ -25,9 +25,16 @@ import type {
 } from '@/lib/gql/generated/graphql'
 
 const MAX_UPDATES = 60
-/** Small clock/subscription buffer before the update started. */
-const RUN_START_BUFFER_MS = 10_000
+/**
+ * Margin before the observed run start to absorb clock/subscription lag and
+ * cover attaching to an update that was already running at mount.
+ */
+const RUN_START_BUFFER_MS = 30_000
 const NOTICE_FETCH_LIMIT = 100
+
+function runWindowStart(nowMs = Date.now()): number {
+  return nowMs - RUN_START_BUFFER_MS
+}
 
 interface UpdateState {
   running: boolean
@@ -91,7 +98,7 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
       const isRunning = jobs?.isRunning ?? false
       if (isRunning && !wasRunning.current) {
         wasRunning.current = true
-        runStartedAt.current = Date.now() - 60_000
+        runStartedAt.current = runWindowStart()
       }
       setState((s) => ({
         ...s,
@@ -111,7 +118,9 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
           offset: 0,
         })
         if (!alive || !getPreferences().notifyOnUpdates) return
-        const summary = summarizeNewUpdates(res.chapters.nodes, sinceMs)
+        const summary = summarizeNewUpdates(res.chapters.nodes, sinceMs, {
+          hasNextPage: res.chapters.pageInfo.hasNextPage,
+        })
         if (!summary || summary.fingerprint === lastNotifiedFingerprint.current) return
         lastNotifiedFingerprint.current = summary.fingerprint
         setState((s) => ({ ...s, notice: summary }))
@@ -135,7 +144,7 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
           const running = jobs?.isRunning ?? false
 
           if (!wasRunning.current && running) {
-            runStartedAt.current = Date.now() - RUN_START_BUFFER_MS
+            runStartedAt.current = runWindowStart()
           }
 
           setState((s) => ({
@@ -150,7 +159,7 @@ export function LibraryUpdateProvider({ children }: { children: ReactNode }): Re
           if (wasRunning.current && !running) {
             // Finished: new chapters may have arrived, and the "last updated"
             // timestamp only exists on the query.
-            const sinceMs = runStartedAt.current ?? Date.now() - 60_000
+            const sinceMs = runStartedAt.current ?? runWindowStart()
             runStartedAt.current = null
             void qc.invalidateQueries({ queryKey: ['library'] })
             void qc.invalidateQueries({ queryKey: ['updates'] })
