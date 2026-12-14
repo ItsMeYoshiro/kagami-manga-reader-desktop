@@ -11,6 +11,7 @@ export const en: Dictionary = {
   // --- navigation ----------------------------------------------------------
   'nav.library': 'Library',
   'nav.updates': 'Updates',
+  'nav.history': 'History',
   'nav.browse': 'Browse',
   'nav.downloads': 'Downloads',
   'nav.extensions': 'Extensions',
@@ -554,6 +555,18 @@ export const en: Dictionary = {
   'tracking.unbinding': 'Unbinding…',
   'tracking.confirmUnbind': 'Unbind this title from {name}?',
   'tracking.deleteRemote': 'Also remove from your {name} list',
+
+  // --- history ---------------------------------------------------------------
+  'history.title': 'History',
+  'history.loading': 'Loading history…',
+  'history.search': 'Filter history…',
+  'history.clear': 'Clear history',
+  'history.clearConfirm': 'Clear all?',
+  'history.remove': 'Remove from history',
+  'history.empty.title': 'No history yet',
+  'history.empty.body': 'Chapters you open in the reader will appear here in chronological order.',
+  'history.noMatches.title': 'No matches',
+  'history.noMatches.body': 'No history entries match your search.',
 
   'error.unknown': 'Unknown failure',
 }

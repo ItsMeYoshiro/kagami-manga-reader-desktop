@@ -4,6 +4,7 @@ import type { Dictionary } from './types'
 export const ar: Dictionary = {
   'nav.library': 'المكتبة',
   'nav.updates': 'التحديثات',
+  'nav.history': 'السجل',
   'nav.browse': 'تصفّح',
   'nav.downloads': 'التنزيلات',
   'nav.extensions': 'الإضافات',
@@ -555,5 +556,15 @@ export const ar: Dictionary = {
   'ext.repositories.default': 'الافتراضي',
   'ext.repositories.remove': 'حذف',
   'ext.repositories.confirmRemove': 'هل تريد حذف مستودع {name}؟ لن تُحذف الإضافات المثبّتة.',
+  'history.title': 'السجل',
+  'history.loading': 'جارٍ تحميل السجل…',
+  'history.search': 'تصفية السجل…',
+  'history.clear': 'مسح السجل',
+  'history.clearConfirm': 'مسح الكل؟',
+  'history.remove': 'إزالة من السجل',
+  'history.empty.title': 'لا يوجد سجل بعد',
+  'history.empty.body': 'ستظهر الفصول التي تفتحها في القارئ هنا بترتيب زمني.',
+  'history.noMatches.title': 'لا توجد نتائج',
+  'history.noMatches.body': 'لا توجد عناصر في السجل تطابق بحثك.',
   'ext.repositories.invalid': 'الصق رابط HTTPS كاملًا لملف index.pb أو index.json أو repo.json.',
 }

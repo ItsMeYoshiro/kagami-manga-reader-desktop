@@ -45,6 +45,7 @@ export function useReadingProgress(
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ['manga', mangaId] })
       void qc.invalidateQueries({ queryKey: ['library'] })
+      void qc.invalidateQueries({ queryKey: ['history'] })
       if (vars.isRead) syncTrackProgress(mangaId, qc)
     },
   })
@@ -91,6 +92,7 @@ export function useReadingProgress(
       if (!pausedRef.current && p) {
         void request(SAVE_PROGRESS_MUTATION, p)
           .then(() => {
+            void qcRef.current.invalidateQueries({ queryKey: ['history'] })
             if (p.isRead) syncTrackProgress(mangaRef.current, qcRef.current)
           })
           .catch(() => {

@@ -155,6 +155,7 @@ export function Reader(): React.ReactNode {
       await request(SAVE_PROGRESS_MUTATION, { id: chapterId, lastPageRead: count - 1, isRead: true })
       void qc.invalidateQueries({ queryKey: ['manga', manga] })
       void qc.invalidateQueries({ queryKey: ['library'] })
+      void qc.invalidateQueries({ queryKey: ['history'] })
       syncTrackProgress(manga, qc)
     },
     [qc, manga, incognito],

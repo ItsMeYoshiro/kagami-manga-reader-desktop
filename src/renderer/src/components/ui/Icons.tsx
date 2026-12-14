@@ -248,3 +248,13 @@ export function AlertIcon({ className }: Props): React.ReactNode {
     </svg>
   )
 }
+
+export function HistoryIcon({ className }: Props): React.ReactNode {
+  return (
+    <svg {...base} className={className} width="22" height="22" aria-hidden="true">
+      <path d="M4.5 12a7.5 7.5 0 111.9 5" />
+      <path d="M4.5 7.5v4.5H9" />
+      <path d="M12 8.2V12l2.6 1.6" />
+    </svg>
+  )
+}
