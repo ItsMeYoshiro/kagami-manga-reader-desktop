@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { assetUrl, request } from '@/lib/gql/client'
 import {
+  dedupeHistoryByManga,
   filterHistoryEntries,
   groupHistoryByDay,
   historyAfterCursor,
@@ -10,7 +11,7 @@ import {
   toEpochMillis,
   type HistoryChapterItem,
 } from '@/lib/history/entries'
-import { clearAllHistory, hideChapterFromHistory, useHistoryHide } from '@/lib/history/hideStore'
+import { clearAllHistory, hideMangaFromHistory, useHistoryHide } from '@/lib/history/hideStore'
 import { chapterLabel, errorMessage, formatDate } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n'
 import {
@@ -26,7 +27,9 @@ import { CloseIcon, LibraryIcon, TrashIcon } from '@/components/ui/Icons'
 import { HISTORY_CHAPTERS_QUERY } from '@/lib/gql/operations/history'
 import type { HistoryChaptersQuery } from '@/lib/gql/generated/graphql'
 
-const PAGE_SIZE = 50
+const BATCH_SIZE = 50
+const TARGET_MANGAS = 25
+const MAX_SCAN_BATCHES = 6
 
 function CoverThumb({
   title,
@@ -77,32 +80,48 @@ export function History(): React.ReactNode {
   const feed = useInfiniteQuery({
     queryKey: ['history', after],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
-      request<HistoryChaptersQuery>(HISTORY_CHAPTERS_QUERY, {
-        first: PAGE_SIZE,
-        offset: pageParam,
-        after,
-      }),
-    getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage.chapters.pageInfo.hasNextPage || lastPage.chapters.nodes.length === 0) {
-        return undefined
+    queryFn: async ({ pageParam }) => {
+      let offset = pageParam
+      let hasNextPage = true
+      const nodes: HistoryChapterItem[] = []
+      const distinctManga = new Set<number>()
+
+      // A binge-reading session can produce dozens of consecutive chapters from
+      // one title; scan a bounded number of raw batches so one page load still
+      // yields a useful set of distinct titles.
+      for (
+        let scanned = 0;
+        scanned < MAX_SCAN_BATCHES && hasNextPage && distinctManga.size < TARGET_MANGAS;
+        scanned++
+      ) {
+        const res = await request<HistoryChaptersQuery>(HISTORY_CHAPTERS_QUERY, {
+          first: BATCH_SIZE,
+          offset,
+          after,
+        })
+        const batch = res.chapters.nodes
+        for (const ch of batch) {
+          nodes.push(ch)
+          distinctManga.add(ch.manga.id)
+        }
+        offset += batch.length
+        hasNextPage = res.chapters.pageInfo.hasNextPage && batch.length > 0
       }
-      return allPages.reduce((sum, p) => sum + p.chapters.nodes.length, 0)
+
+      return { nodes, nextOffset: offset, hasNextPage }
     },
+    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.nextOffset : undefined),
   })
 
   const entries = useMemo(() => {
-    const seen = new Set<number>()
-    const out: HistoryChapterItem[] = []
+    const visible: HistoryChapterItem[] = []
     for (const page of feed.data?.pages ?? []) {
-      for (const ch of page.chapters.nodes) {
-        if (seen.has(ch.id)) continue
-        seen.add(ch.id)
+      for (const ch of page.nodes) {
         if (isHistoryEntryHidden(ch, hide)) continue
-        out.push(ch)
+        visible.push(ch)
       }
     }
-    return out
+    return dedupeHistoryByManga(visible)
   }, [feed.data, hide])
 
   const filtered = useMemo(() => filterHistoryEntries(entries, deferred), [entries, deferred])
@@ -193,7 +212,7 @@ export function History(): React.ReactNode {
             body={t('history.empty.body')}
             action={
               <Button tone="primary" onClick={() => navigate('/library')}>
-                {t('downloads.empty.action')}
+                {t('history.empty.action')}
               </Button>
             }
           />
@@ -255,7 +274,6 @@ export function History(): React.ReactNode {
                               </span>
                               {!entry.isRead && entry.lastPageRead > 0 ? (
                                 <span className="tnum shrink-0 text-accent">
-                                  ·{' '}
                                   {entry.pageCount > 0
                                     ? t('chapters.pageOf', {
                                         n: entry.lastPageRead + 1,
@@ -274,7 +292,7 @@ export function History(): React.ReactNode {
 
                           <IconButton
                             label={t('history.remove')}
-                            onClick={() => hideChapterFromHistory(entry.id, readMs)}
+                            onClick={() => hideMangaFromHistory(entry.manga.id, readMs)}
                             className="hover:text-danger"
                           >
                             <TrashIcon />

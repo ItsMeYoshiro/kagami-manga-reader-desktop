@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import {
   DEFAULT_HISTORY_HIDE,
   clearHistoryBefore,
-  hideHistoryEntry,
+  hideHistoryManga,
   sanitizeHistoryHide,
   type HistoryHideState,
 } from './entries'
@@ -42,8 +42,8 @@ export function useHistoryHide(): HistoryHideState {
   return useSyncExternalStore(subscribe, () => current)
 }
 
-export function hideChapterFromHistory(chapterId: number, lastReadMs: number): void {
-  commit(hideHistoryEntry(current, chapterId, lastReadMs))
+export function hideMangaFromHistory(mangaId: number, lastReadMs: number): void {
+  commit(hideHistoryManga(current, mangaId, lastReadMs))
 }
 
 export function clearAllHistory(latestShownMs = 0): void {

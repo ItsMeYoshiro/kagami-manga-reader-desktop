@@ -565,6 +565,7 @@ export const ptBR = {
   'history.remove': 'Remover do histórico',
   'history.empty.title': 'Nenhum histórico ainda',
   'history.empty.body': 'Os capítulos abertos no leitor aparecerão aqui em ordem cronológica.',
+  'history.empty.action': 'Ir para a biblioteca',
   'history.noMatches.title': 'Nenhum resultado',
   'history.noMatches.body': 'Nenhum item do histórico corresponde à sua busca.',
 

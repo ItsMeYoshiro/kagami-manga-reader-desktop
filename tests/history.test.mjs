@@ -8,8 +8,9 @@ const {
   sanitizeHistoryHide,
   historyAfterCursor,
   isHistoryEntryHidden,
-  hideHistoryEntry,
+  hideHistoryManga,
   clearHistoryBefore,
+  dedupeHistoryByManga,
   filterHistoryEntries,
   groupHistoryByDay,
 } = await loadUtility('../src/renderer/src/lib/history/entries.ts')
@@ -36,49 +37,69 @@ function makeChapter(overrides) {
   }
 }
 
-test('sanitizeHistoryHide recovers from malformed input and prunes stale per-chapter entries', () => {
+test('sanitizeHistoryHide recovers from malformed input and prunes stale per-manga entries', () => {
   assert.deepEqual(sanitizeHistoryHide(null), DEFAULT_HISTORY_HIDE)
   assert.deepEqual(sanitizeHistoryHide('bad'), DEFAULT_HISTORY_HIDE)
   assert.deepEqual(
     sanitizeHistoryHide({
       clearedBeforeMs: 5000,
-      hiddenByChapter: {
+      hiddenByManga: {
         1: 4000, // older than clearedBeforeMs -> pruned
         2: 7000, // newer than clearedBeforeMs -> kept
         bad: 9000,
         0: 9000,
       },
     }),
-    { clearedBeforeMs: 5000, hiddenByChapter: { 2: 7000 } },
+    { clearedBeforeMs: 5000, hiddenByManga: { 2: 7000 } },
   )
 })
 
-test('local hide and clear hide matching timestamps while letting reopened chapters reappear', () => {
+test('per-manga hide suppresses older chapters of the same title until a newer read occurs', () => {
+  const t0Sec = Math.floor((NOW - 7200_000) / 1000)
   const t1Sec = Math.floor((NOW - 3600_000) / 1000)
   const t2Sec = Math.floor((NOW - 60_000) / 1000)
-  const ch = makeChapter({ id: 50, lastReadAt: String(t1Sec) })
+  const olderChapter = makeChapter({ id: 49, lastReadAt: String(t0Sec), manga: { id: 10, title: 'One Piece' } })
+  const latestChapter = makeChapter({ id: 50, lastReadAt: String(t1Sec), manga: { id: 10, title: 'One Piece' } })
+  const otherManga = makeChapter({ id: 60, lastReadAt: String(t1Sec), manga: { id: 20, title: 'Eleceed' } })
 
   let hide = DEFAULT_HISTORY_HIDE
-  assert.equal(isHistoryEntryHidden(ch, hide), false)
+  assert.equal(isHistoryEntryHidden(latestChapter, hide), false)
 
-  // Removing hides that read timestamp.
-  hide = hideHistoryEntry(hide, 50, toEpochMillis(ch.lastReadAt))
-  assert.equal(isHistoryEntryHidden(ch, hide), true)
+  // Removing manga 10 hides both its latest chapter and any older chapters of that manga.
+  hide = hideHistoryManga(hide, 10, toEpochMillis(latestChapter.lastReadAt))
+  assert.equal(isHistoryEntryHidden(latestChapter, hide), true)
+  assert.equal(isHistoryEntryHidden(olderChapter, hide), true)
+  assert.equal(isHistoryEntryHidden(otherManga, hide), false)
 
-  // Reopening the chapter writes a newer lastReadAt on the server, so it reappears.
-  const reopened = makeChapter({ id: 50, lastReadAt: String(t2Sec) })
+  // Reading any chapter of manga 10 later writes a newer lastReadAt on the server, so it reappears.
+  const reopened = makeChapter({ id: 51, lastReadAt: String(t2Sec), manga: { id: 10, title: 'One Piece' } })
   assert.equal(isHistoryEntryHidden(reopened, hide), false)
 
-  // Clearing history advances the cutoff, prunes older per-chapter entries, and builds the server cursor.
+  // Clearing history advances the cutoff, prunes older per-manga entries, and builds the server cursor.
   hide = clearHistoryBefore(hide, t2Sec * 1000)
   assert.equal(isHistoryEntryHidden(reopened, hide), true)
-  assert.deepEqual(hide.hiddenByChapter, {})
+  assert.deepEqual(hide.hiddenByManga, {})
   assert.equal(historyAfterCursor(hide.clearedBeforeMs), String(t2Sec))
   assert.equal(historyAfterCursor(0), '0')
 
   // A chapter read after the clear cutoff shows up again.
-  const newer = makeChapter({ id: 50, lastReadAt: String(t2Sec + 5) })
+  const newer = makeChapter({ id: 52, lastReadAt: String(t2Sec + 5), manga: { id: 10, title: 'One Piece' } })
   assert.equal(isHistoryEntryHidden(newer, hide), false)
+})
+
+test('dedupeHistoryByManga keeps only the most recent chapter per manga across pages', () => {
+  const entries = [
+    makeChapter({ id: 103, name: 'Ch 3', manga: { id: 1, title: 'One Piece' } }),
+    makeChapter({ id: 102, name: 'Ch 2', manga: { id: 1, title: 'One Piece' } }),
+    makeChapter({ id: 201, name: 'Ch 10', manga: { id: 2, title: 'Eleceed' } }),
+    makeChapter({ id: 101, name: 'Ch 1', manga: { id: 1, title: 'One Piece' } }),
+    makeChapter({ id: 200, name: 'Ch 9', manga: { id: 2, title: 'Eleceed' } }),
+  ]
+
+  assert.deepEqual(
+    dedupeHistoryByManga(entries).map((e) => e.id),
+    [103, 201],
+  )
 })
 
 test('filterHistoryEntries matches diacritic-insensitively and groupHistoryByDay buckets by local day', () => {

@@ -565,6 +565,7 @@ export const en: Dictionary = {
   'history.remove': 'Remove from history',
   'history.empty.title': 'No history yet',
   'history.empty.body': 'Chapters you open in the reader will appear here in chronological order.',
+  'history.empty.action': 'Go to library',
   'history.noMatches.title': 'No matches',
   'history.noMatches.body': 'No history entries match your search.',
 
