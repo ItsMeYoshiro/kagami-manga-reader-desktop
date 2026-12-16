@@ -30,16 +30,17 @@ export interface HistoryHideState {
    */
   clearedBeforeMs: number
   /**
-   * Per-chapter `lastReadAt` (epoch ms) at the moment the user removed that
-   * row. Reopening the chapter later writes a newer `lastReadAt` on the server,
-   * so it reappears naturally.
+   * Per-manga `lastReadAt` (epoch ms) at the moment the user removed that
+   * title's row. Every chapter of that manga up to this timestamp stays hidden
+   * so older chapters do not surface underneath; reading any chapter of that
+   * manga later writes a newer `lastReadAt` on the server, so it reappears.
    */
-  hiddenByChapter: Record<number, number>
+  hiddenByManga: Record<number, number>
 }
 
 export const DEFAULT_HISTORY_HIDE: HistoryHideState = {
   clearedBeforeMs: 0,
-  hiddenByChapter: {},
+  hiddenByManga: {},
 }
 
 export type HistoryDayKind = 'today' | 'yesterday' | 'date'
@@ -69,18 +70,18 @@ export function sanitizeHistoryHide(raw: unknown): HistoryHideState {
     obj.clearedBeforeMs > 0
       ? obj.clearedBeforeMs
       : 0
-  const hiddenByChapter: Record<number, number> = {}
-  if (obj.hiddenByChapter && typeof obj.hiddenByChapter === 'object') {
-    for (const [key, value] of Object.entries(obj.hiddenByChapter)) {
+  const hiddenByManga: Record<number, number> = {}
+  if (obj.hiddenByManga && typeof obj.hiddenByManga === 'object') {
+    for (const [key, value] of Object.entries(obj.hiddenByManga)) {
       const id = Number(key)
       if (!Number.isInteger(id) || id <= 0) continue
       if (typeof value !== 'number' || !Number.isFinite(value) || value <= clearedBeforeMs) {
         continue
       }
-      hiddenByChapter[id] = value
+      hiddenByManga[id] = value
     }
   }
-  return { clearedBeforeMs, hiddenByChapter }
+  return { clearedBeforeMs, hiddenByManga }
 }
 
 /** Converts `clearedBeforeMs` into the epoch-second `after` cursor for Suwayomi. */
@@ -91,30 +92,30 @@ export function historyAfterCursor(clearedBeforeMs: number): string {
 
 /** True when a server chapter should be hidden by local remove/clear rules. */
 export function isHistoryEntryHidden(
-  entry: Pick<HistoryChapterItem, 'id' | 'lastReadAt'>,
+  entry: Pick<HistoryChapterItem, 'lastReadAt'> & { manga: Pick<HistoryChapterItem['manga'], 'id'> },
   hide: HistoryHideState,
 ): boolean {
   const readMs = toEpochMillis(entry.lastReadAt)
   if (readMs === null) return true
   if (hide.clearedBeforeMs > 0 && readMs <= hide.clearedBeforeMs) return true
-  const hiddenAt = hide.hiddenByChapter[entry.id]
+  const hiddenAt = hide.hiddenByManga[entry.manga.id]
   if (hiddenAt !== undefined && readMs <= hiddenAt) return true
   return false
 }
 
-export function hideHistoryEntry(
+export function hideHistoryManga(
   hide: HistoryHideState,
-  chapterId: number,
+  mangaId: number,
   lastReadMs: number,
 ): HistoryHideState {
-  if (!Number.isInteger(chapterId) || chapterId <= 0 || !Number.isFinite(lastReadMs) || lastReadMs <= 0) {
+  if (!Number.isInteger(mangaId) || mangaId <= 0 || !Number.isFinite(lastReadMs) || lastReadMs <= 0) {
     return hide
   }
-  const existing = hide.hiddenByChapter[chapterId] ?? 0
+  const existing = hide.hiddenByManga[mangaId] ?? 0
   if (existing >= lastReadMs || lastReadMs <= hide.clearedBeforeMs) return hide
   return {
     ...hide,
-    hiddenByChapter: { ...hide.hiddenByChapter, [chapterId]: lastReadMs },
+    hiddenByManga: { ...hide.hiddenByManga, [mangaId]: lastReadMs },
   }
 }
 
@@ -122,10 +123,27 @@ export function clearHistoryBefore(hide: HistoryHideState, cutoffMs: number): Hi
   if (!Number.isFinite(cutoffMs) || cutoffMs <= 0) return hide
   const nextCutoff = Math.max(hide.clearedBeforeMs, cutoffMs)
   const nextHidden: Record<number, number> = {}
-  for (const [key, value] of Object.entries(hide.hiddenByChapter)) {
+  for (const [key, value] of Object.entries(hide.hiddenByManga)) {
     if (value > nextCutoff) nextHidden[Number(key)] = value
   }
-  return { clearedBeforeMs: nextCutoff, hiddenByChapter: nextHidden }
+  return { clearedBeforeMs: nextCutoff, hiddenByManga: nextHidden }
+}
+
+/**
+ * Keeps only the most recent chapter per manga (the server returns chapters
+ * ordered by `LAST_READ_AT DESC`, so the first row seen for each `manga.id`
+ * wins). Applied across all loaded pages so a long Endless-scroll session
+ * collapses to one row per title instead of flooding the list.
+ */
+export function dedupeHistoryByManga<T extends HistoryChapterItem>(entries: readonly T[]): T[] {
+  const seenManga = new Set<number>()
+  const out: T[] = []
+  for (const entry of entries) {
+    if (seenManga.has(entry.manga.id)) continue
+    seenManga.add(entry.manga.id)
+    out.push(entry)
+  }
+  return out
 }
 
 function normalize(text: string): string {

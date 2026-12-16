@@ -564,6 +564,7 @@ export const ar: Dictionary = {
   'history.remove': 'إزالة من السجل',
   'history.empty.title': 'لا يوجد سجل بعد',
   'history.empty.body': 'ستظهر الفصول التي تفتحها في القارئ هنا بترتيب زمني.',
+  'history.empty.action': 'الذهاب إلى المكتبة',
   'history.noMatches.title': 'لا توجد نتائج',
   'history.noMatches.body': 'لا توجد عناصر في السجل تطابق بحثك.',
   'ext.repositories.invalid': 'الصق رابط HTTPS كاملًا لملف index.pb أو index.json أو repo.json.',
