@@ -387,7 +387,7 @@ export const ar: Dictionary = {
   'categories.openFolder': 'فتح المجلد ←',
   'categories.manage': 'إدارة التصنيفات',
   'categories.manageTitle': 'إدارة التصنيفات',
-  'categories.manageHint': 'أعد تسمية التصنيفات أو رتّبها. ينطبق الترتيب على شريط التصفية وعرض المجلدات.',
+  'categories.manageHint': 'أنشئ التصنيفات أو أعد تسميتها أو رتّبها أو احذفها. ينطبق الترتيب على شريط التصفية وعرض المجلدات.',
   'categories.rename': 'إعادة التسمية',
   'categories.save': 'حفظ',
   'categories.cancel': 'إلغاء',

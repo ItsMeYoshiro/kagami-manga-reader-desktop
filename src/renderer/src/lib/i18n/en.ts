@@ -392,7 +392,7 @@ export const en: Dictionary = {
   'categories.openFolder': 'Open folder →',
   'categories.manage': 'Manage categories',
   'categories.manageTitle': 'Manage categories',
-  'categories.manageHint': 'Rename or reorder your categories. The order applies to both the filter bar and the folders view.',
+  'categories.manageHint': 'Create, rename, reorder, or delete your categories. The order applies to both the filter bar and the folders view.',
   'categories.rename': 'Rename',
   'categories.save': 'Save',
   'categories.cancel': 'Cancel',

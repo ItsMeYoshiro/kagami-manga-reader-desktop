@@ -392,7 +392,7 @@ export const ptBR = {
   'categories.openFolder': 'Abrir pasta →',
   'categories.manage': 'Gerenciar categorias',
   'categories.manageTitle': 'Organizar categorias',
-  'categories.manageHint': 'Renomeie ou reordene suas categorias. A ordem vale para os filtros e para a visão em pastas.',
+  'categories.manageHint': 'Crie, renomeie, reordene ou exclua suas categorias. A ordem vale para os filtros e para a visão em pastas.',
   'categories.rename': 'Renomear',
   'categories.save': 'Salvar',
   'categories.cancel': 'Cancelar',
