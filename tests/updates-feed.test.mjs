@@ -10,6 +10,7 @@ const {
   localDayKey,
   classifyDayBucket,
   groupUpdateEntries,
+  nextUpdatesPageParam,
   summarizeNewUpdates,
 } = await loadUtility('../src/renderer/src/lib/updates/feed.ts')
 
@@ -258,4 +259,10 @@ test('summarizeNewUpdates counts post-import chapters fetched since cutoff and d
 
   // Returns null when nothing new arrived after the cutoff.
   assert.equal(summarizeNewUpdates(chapters, NOW + 60_000), null)
+})
+
+test('nextUpdatesPageParam stops pagination after a zero-row scan', () => {
+  assert.equal(nextUpdatesPageParam({ nodes: [makeChapter()], nextOffset: 1000, hasNextPage: true }), 1000)
+  assert.equal(nextUpdatesPageParam({ nodes: [], nextOffset: 2000, hasNextPage: true }), undefined)
+  assert.equal(nextUpdatesPageParam({ nodes: [makeChapter()], nextOffset: 1000, hasNextPage: false }), undefined)
 })

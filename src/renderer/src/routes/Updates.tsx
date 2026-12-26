@@ -8,6 +8,7 @@ import { useLibraryUpdate } from '@/lib/library/LibraryUpdateProvider'
 import {
   groupUpdateEntries,
   isInitialImportChapter,
+  nextUpdatesPageParam,
   type UpdateChapterItem,
 } from '@/lib/updates/feed'
 import { syncTrackProgress } from '@/lib/trackers/sync'
@@ -148,7 +149,7 @@ export function Updates(): React.ReactNode {
 
       return { nodes, nextOffset: offset, hasNextPage }
     },
-    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.nextOffset : undefined),
+    getNextPageParam: nextUpdatesPageParam,
   })
 
   const invalidate = (mangaId?: number): void => {
