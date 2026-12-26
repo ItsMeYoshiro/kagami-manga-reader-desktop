@@ -25,6 +25,7 @@ import {
   epochMsToDateInput,
   formatChapterProgress,
   parseChapterInput,
+  trackerStatusKey,
 } from '@/lib/trackers/format'
 import { TrackersDialog } from '@/components/TrackersDialog'
 import { TrackerIcon } from '@/components/TrackerIcon'
@@ -208,11 +209,14 @@ function BoundRecordCard({
             onChange={(e) => update.mutate({ status: Number(e.target.value) })}
             className={FIELD}
           >
-            {(tracker?.statuses ?? []).map((st) => (
-              <option key={st.value} value={st.value} className="bg-raised text-txt">
-                {st.name}
-              </option>
-            ))}
+            {(tracker?.statuses ?? []).map((st) => {
+              const statusKey = trackerStatusKey(st.name)
+              return (
+                <option key={st.value} value={st.value} className="bg-raised text-txt">
+                  {statusKey ? t(statusKey) : st.name}
+                </option>
+              )
+            })}
           </select>
         </label>
 
@@ -370,6 +374,7 @@ export function TrackDialog({
   const t = useT()
   const qc = useQueryClient()
   const dialog = useRef<HTMLDialogElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const trackers = useTrackers()
 
   const recordsQuery = useQuery({
@@ -435,6 +440,24 @@ export function TrackDialog({
   const available = loggedIn.filter((tr) => !boundIds.has(tr.id))
   const searchingTracker = searchingTrackerId !== null ? byId.get(searchingTrackerId) : undefined
   const hits: SearchHit[] = search.data?.searchTracker.trackSearches ?? []
+  const noSearchHits =
+    open &&
+    !accountsOpen &&
+    searchingTrackerId !== null &&
+    Boolean(submittedQuery) &&
+    !search.isFetching &&
+    !search.error &&
+    hits.length === 0
+
+  // Non-English source titles often miss on services like AniList; selecting
+  // the query on an empty result lets the user type an alternate title right away.
+  useEffect(() => {
+    if (!noSearchHits) return
+    const el = searchInputRef.current
+    if (!el) return
+    el.focus()
+    el.select()
+  }, [noSearchHits, searchingTrackerId, submittedQuery])
 
   const openSearch = (trackerId: number): void => {
     setNotice('')
@@ -537,6 +560,7 @@ export function TrackDialog({
                       className="flex gap-2"
                     >
                       <SearchField
+                        ref={searchInputRef}
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
                         placeholder={t('tracking.searchPlaceholder', {
@@ -574,7 +598,10 @@ export function TrackDialog({
                     ) : search.isFetching ? (
                       <p className="text-xs text-txt3">{t('tracking.searching')}</p>
                     ) : submittedQuery && hits.length === 0 ? (
-                      <p className="text-xs text-txt3">{t('tracking.noResults')}</p>
+                      <div className="space-y-0.5 text-xs text-txt3">
+                        <p>{t('tracking.noResults')}</p>
+                        <p>{t('tracking.noResultsHint')}</p>
+                      </div>
                     ) : hits.length > 0 ? (
                       <ul className="max-h-60 space-y-1.5 overflow-y-auto pe-1">
                         {hits.map((hit) => {
