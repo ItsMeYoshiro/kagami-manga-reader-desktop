@@ -116,7 +116,7 @@ export function BrowseSource(): React.ReactNode {
         </div>
 
         <h1
-          className="flex shrink-0 items-center gap-2 font-display text-lg leading-none text-txt"
+          className="flex min-w-0 items-center gap-2 font-display text-lg leading-none text-txt"
           title={source?.displayName}
         >
           {incognito.global ? (
@@ -129,7 +129,7 @@ export function BrowseSource(): React.ReactNode {
               <IncognitoIcon className="h-4 w-4" />
             </span>
           ) : null}
-          <span className="max-w-56 truncate leading-tight -translate-y-[0.06em]">
+          <span className="truncate leading-tight -translate-y-[0.06em]">
             {source?.displayName ?? t('catalog.source')}
           </span>
         </h1>
@@ -155,7 +155,7 @@ export function BrowseSource(): React.ReactNode {
         ) : null}
 
         <form
-          className="flex flex-1 items-center gap-2"
+          className="flex min-w-56 flex-1 items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const v = term.trim()

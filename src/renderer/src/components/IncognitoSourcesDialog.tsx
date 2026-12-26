@@ -47,7 +47,10 @@ export function IncognitoSourcesDialog({
       installed.map((s) => ({
         id: s.id,
         name: s.displayName,
-        lang: s.lang ? s.lang.toUpperCase() : null,
+        lang:
+          s.id !== '0' && s.lang && s.lang.toLowerCase() !== 'localsourcelang'
+            ? s.lang.toUpperCase()
+            : null,
         iconUrl: s.iconUrl,
       }))
 
