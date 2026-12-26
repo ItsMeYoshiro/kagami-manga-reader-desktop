@@ -58,3 +58,31 @@ export function formatChapterProgress(lastChapterRead: number, totalChapters: nu
   const read = Number.isFinite(lastChapterRead) && lastChapterRead >= 0 ? lastChapterRead : 0
   return totalChapters > 0 ? `${read} / ${totalChapters}` : String(read)
 }
+
+const TRACKER_STATUS_KEY = {
+  reading: 'tracking.status.reading',
+  completed: 'tracking.status.completed',
+  complete: 'tracking.status.completed',
+  'on hold': 'tracking.status.onHold',
+  paused: 'tracking.status.paused',
+  dropped: 'tracking.status.dropped',
+  'plan to read': 'tracking.status.planToRead',
+  planning: 'tracking.status.planToRead',
+  rereading: 'tracking.status.rereading',
+  're reading': 'tracking.status.rereading',
+  repeating: 'tracking.status.rereading',
+} as const
+
+export type TrackerStatusKey = (typeof TRACKER_STATUS_KEY)[keyof typeof TRACKER_STATUS_KEY]
+
+/**
+ * Maps common English status names returned by Suwayomi trackers to i18n keys.
+ * Service-specific labels fall through to `null` so the caller can show the
+ * server's own text.
+ */
+export function trackerStatusKey(name: string | null | undefined): TrackerStatusKey | null {
+  if (!name) return null
+  const normalized = name.trim().toLowerCase().replace(/[-_\s]+/g, ' ')
+  if (!normalized) return null
+  return (TRACKER_STATUS_KEY as Record<string, TrackerStatusKey | undefined>)[normalized] ?? null
+}

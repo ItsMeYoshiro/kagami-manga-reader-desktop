@@ -240,3 +240,17 @@ export function summarizeNewUpdates(
     overflowed,
   }
 }
+
+export interface UpdatesFeedPage {
+  nodes: readonly unknown[]
+  nextOffset: number
+  hasNextPage: boolean
+}
+
+/**
+ * Stops pagination once a bounded scan returns no visible rows so "Load more"
+ * does not stay clickable while stepping over older initial-import chapters.
+ */
+export function nextUpdatesPageParam(lastPage: UpdatesFeedPage): number | undefined {
+  return lastPage.hasNextPage && lastPage.nodes.length > 0 ? lastPage.nextOffset : undefined
+}

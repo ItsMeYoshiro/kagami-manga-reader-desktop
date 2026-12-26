@@ -145,7 +145,7 @@ export function ScreenTitle({ children }: { children: ReactNode }): React.ReactN
 export function SearchField({
   className = '',
   ...rest
-}: React.InputHTMLAttributes<HTMLInputElement>): React.ReactNode {
+}: React.ComponentPropsWithRef<'input'>): React.ReactNode {
   return (
     <input
       {...rest}
